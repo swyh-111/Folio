@@ -100,6 +100,9 @@ interface SettingsModalProps {
   onChangeFolderSortScope?: (scope: AppSettings["folderSortScope"]) => void;
   /** 清除全部已记住的文件夹独立排序 */
   onClearFolderSortPrefs?: () => void;
+  /** 手动检查 GitHub 更新 */
+  checkingUpdate?: boolean;
+  onCheckUpdates?: () => void;
 }
 
 export type SettingsTab =
@@ -1837,6 +1840,8 @@ export function SettingsModal(props: SettingsModalProps) {
                   onOpenDirectory={(path, label) => void handleOpenDirectory(path, label)}
                   onCopyDiagnostics={() => void handleCopyDiagnostics()}
                   onRestoreOnboarding={handleRestoreOnboarding}
+                  checkingUpdate={props.checkingUpdate}
+                  onCheckUpdates={props.onCheckUpdates}
                 />
               )}
             </div>

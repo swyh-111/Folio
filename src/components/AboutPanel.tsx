@@ -10,6 +10,7 @@ import {
   Heart,
   Maximize2,
   QrCode,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   X,
@@ -29,6 +30,8 @@ interface AboutPanelProps {
   onOpenDirectory: (path: string | null | undefined, label: string) => void;
   onCopyDiagnostics: () => void;
   onRestoreOnboarding: () => void;
+  checkingUpdate?: boolean;
+  onCheckUpdates?: () => void;
 }
 
 async function openExternal(url: string): Promise<void> {
@@ -254,6 +257,21 @@ export function AboutPanel(props: AboutPanelProps) {
         </div>
 
         <div className="about-diag-actions">
+          {props.onCheckUpdates && (
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={props.checkingUpdate}
+              onClick={props.onCheckUpdates}
+            >
+              <RefreshCw size={14} className={props.checkingUpdate ? "update-spin" : undefined} />
+              <span>
+                {props.checkingUpdate
+                  ? t("settings.aboutCheckingUpdate")
+                  : t("settings.aboutCheckUpdate")}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className="btn-ghost"

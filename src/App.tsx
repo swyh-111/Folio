@@ -49,7 +49,13 @@ import {
   type OpJobProgress,
   type RootEntry,
   type SearchHit,
+  type UpdateCheckResult,
 } from "./types/fs";
+import {
+  getIgnoredUpdateVersion,
+  setIgnoredUpdateVersion,
+  shouldShowStartupUpdateModal,
+} from "./lib/updateCheck";
 import { TabBar } from "./components/TabBar";
 import { TopBar } from "./components/TopBar";
 import { LeftSidebar } from "./components/LeftSidebar";
@@ -79,6 +85,9 @@ const SearchOverlay = lazy(() =>
 );
 const ShortcutsModal = lazy(() =>
   import("./components/ShortcutsModal").then((m) => ({ default: m.ShortcutsModal })),
+);
+const UpdateModal = lazy(() =>
+  import("./components/UpdateModal").then((m) => ({ default: m.UpdateModal })),
 );
 
 function getDriveKey(p: string): string {
@@ -209,6 +218,8 @@ export function App() {
   const [dupScanning, setDupScanning] = useState(false);
   const [roots, setRoots] = useState<RootEntry[]>([]);
   const [indexStats, setIndexStats] = useState<IndexStats | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const resizingRef = useRef(false);
   const internalDragRef = useRef<{
@@ -222,7 +233,50 @@ export function App() {
   const storeRef = useRef(store);
   storeRef.current = store;
   const overlayOpenRef = useRef(false);
-  overlayOpenRef.current = lightboxIndex !== null || modal !== null || settingsOpen;
+  overlayOpenRef.current =
+    lightboxIndex !== null || modal !== null || settingsOpen || updateInfo !== null;
+
+  // 每次启动后延迟静默检测 GitHub 最新 Release：有新版本就弹窗，没有或离线完全静默不打扰。
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void api
+        .checkForUpdates()
+        .then((res) => {
+          if (cancelled) return;
+          if (shouldShowStartupUpdateModal(res, getIgnoredUpdateVersion())) {
+            setUpdateInfo(res);
+          }
+        })
+        .catch(() => {
+          // 离线或 GitHub 不可达时静默忽略，不弹错干扰使用
+        });
+    }, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const handleManualCheckUpdates = useCallback(async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const res = await api.checkForUpdates();
+      if (res.has_update && res.latest_version) {
+        setUpdateInfo(res);
+      } else {
+        storeRef.current.pushToast(
+          t("update.upToDate", { version: res.current_version }),
+          "success",
+        );
+      }
+    } catch {
+      storeRef.current.pushToast(t("update.checkFailed"), "error");
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, [checkingUpdate, t]);
 
   // 窗口关闭保护：仍有复制/移动/删除任务运行时，先让用户确认再退出。
   // 按 Tauri 2 官方模式：不调用 preventDefault() 时，SDK 会在处理器返回后自动 destroy()。
@@ -2873,6 +2927,8 @@ export function App() {
             onClearHiddenPaths={() => void store.clearHiddenPaths()}
             onChangeFolderSortScope={store.setFolderSortScope}
             onClearFolderSortPrefs={store.clearFolderSortPrefs}
+            checkingUpdate={checkingUpdate}
+            onCheckUpdates={() => void handleManualCheckUpdates()}
           />
         )}
       </Suspense>
@@ -2939,6 +2995,19 @@ export function App() {
           <ShortcutsModal
             open={shortcutsOpen}
             onClose={() => setShortcutsOpen(false)}
+          />
+        )}
+      </Suspense>
+
+      <Suspense fallback={null}>
+        {updateInfo !== null && (
+          <UpdateModal
+            update={updateInfo}
+            onClose={() => setUpdateInfo(null)}
+            onIgnoreVersion={(version) => {
+              setIgnoredUpdateVersion(version);
+              setUpdateInfo(null);
+            }}
           />
         )}
       </Suspense>

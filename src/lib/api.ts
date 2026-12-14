@@ -25,6 +25,7 @@ import type {
   SearchHit,
   TagCount,
   TagInfo,
+  UpdateCheckResult,
 } from "../types/fs";
 
 const VIDEO_EXT_RE = /\.(mp4|mkv|webm|mov|avi|wmv|m4v|flv)$/i;
@@ -493,4 +494,8 @@ export async function scanDuplicateFolders(
   maxDepth = 5,
 ): Promise<DupFolderReport> {
   return invoke("scan_duplicate_folders", { root, keywords, maxDepth });
+}
+
+export async function checkForUpdates(): Promise<UpdateCheckResult> {
+  return invoke("check_for_updates");
 }

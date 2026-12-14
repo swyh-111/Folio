@@ -7,7 +7,7 @@ Folio 是一款面向 Windows 的高密度文件 / 相册管理器：无边框�
 | 技术栈 | Tauri 2（Rust 2021）+ React 19 + TypeScript 5.8 + Vite 6 |
 | 目标平台 | Windows 10/11（依赖 WebView2、Win32 Shell 与 OLE 拖放） |
 | 包标识 | `com.folio.explorer`（决定数据目录，升级时请保持不变） |
-| 当前版本 | 0.7.0 |
+| 当前版本 | 1.0.0 |
 | 许可状态 | 暂未开源，All Rights Reserved（`package.json` 保持 `"private": true`） |
 
 > 本项目目前以闭源单文件 exe 的形式发布，仓库不包含开源许可证，也未授权复制、分发或二次开发。

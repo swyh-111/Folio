@@ -12,6 +12,7 @@ mod natural_sort;
 mod ops_queue;
 mod shell_menu;
 mod thumbnails;
+mod updater;
 mod watch;
 
 use std::path::Path;
@@ -212,6 +213,7 @@ pub fn run() {
             app_paths::open_directory_in_explorer,
             app_paths::path_is_directory,
             diagnostics::get_app_diagnostics,
+            updater::check_for_updates,
             take_launch_path,
             ops_queue::enqueue_operation,
             ops_queue::cancel_operation,

@@ -256,6 +256,19 @@ export interface AppDiagnostics {
   has_settings_mirror: boolean;
 }
 
+export interface UpdateCheckResult {
+  current_version: string;
+  latest_version: string | null;
+  has_update: boolean;
+  release_name: string | null;
+  release_notes: string | null;
+  release_url: string;
+  download_url: string | null;
+  asset_name: string | null;
+  asset_size: number | null;
+  published_at: string | null;
+}
+
 /** 广告文件标记：pattern 一律以「小写文件名」保存 */
 export interface AdMarker {
   pattern: string;

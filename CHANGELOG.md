@@ -7,6 +7,18 @@
 
 ## [未发布]
 
+## [1.0.0] - 2026-12-14
+
+### GitHub 自动更新检测与 1.0.0 正式版发布（Wave 63）
+
+- **版本号升级为 `1.0.0`**：
+  - 统一更新 `package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 与 [README.md](README.md) 版本至 `1.0.0`；关于页与诊断信息同步展示 `v1.0.0`。
+- **基于 GitHub Releases 的自动更新检测**：
+  - 新增 Rust 模块 [updater.rs](src-tauri/src/updater.rs) 与 Tauri 命令 `check_for_updates`：使用 Windows 原生 WinHTTP（零额外 TLS/HTTP 依赖，自动复用系统代理与 TLS 1.2/1.3）请求 `https://api.github.com/repos/swyh-111/Folio/releases/latest`；遇 API 限流（403/429）自动回退至网页 302 重定向解析最新 tag；仓库暂无 Release（404）时平静返回无更新；严格语义化版本比较并校验下载链接域名安全边界。
+  - [App.tsx](src/App.tsx) 每次启动后延迟 1.5s 在后台静默检测：检测到更高版本且未被忽略时自动弹出 [UpdateModal.tsx](src/components/UpdateModal.tsx)（展示版本变化、发布日期、更新日志、安装包体积与直链/GitHub 发布页跳转，支持「稍后提醒」与「忽略此版本」）；无更新或离线时完全静默不弹窗。
+  - [AboutPanel.tsx](src/components/AboutPanel.tsx)「版本与诊断」操作栏新增手动「检查更新」按钮，支持随时主动检测并反馈「当前已是最新版本」或直接拉起更新弹窗。
+- **验证**：`npx tsc --noEmit` 0 错误；Vitest 265 / 265（+4）；`npm run i18n:audit` 0 处硬编码；`cargo test` 121 / 121（+4）。
+
 ### 根治灯箱跨目录后画廊白板卡死与闪退（Wave 61）
 
 - **根治灯箱跨同级文件夹后返回画廊全灰占位 + 无限循环闪退**：

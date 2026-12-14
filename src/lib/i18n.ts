@@ -183,6 +183,21 @@ const ZH_CN = {
   "settings.aboutDataDir": "数据目录",
   "settings.aboutLogsDir": "日志目录",
   "settings.aboutOpenLogs": "打开日志目录",
+  "settings.aboutCheckUpdate": "检查更新",
+  "settings.aboutCheckingUpdate": "检查中…",
+
+  // 更新检测弹窗
+  "update.badge": "发现新版本",
+  "update.title": "Folio 有新版本可供更新",
+  "update.publishedAt": "发布于 {date}",
+  "update.notesFallback": "新版本已发布至 GitHub Releases，点击下方按钮即可查看详情并下载最新版。",
+  "update.ignoreVersion": "忽略此版本",
+  "update.later": "稍后提醒",
+  "update.viewRelease": "查看发布页",
+  "update.downloadNow": "立即下载",
+  "update.openGithubRelease": "前往 GitHub 下载",
+  "update.upToDate": "当前已是最新版本（v{version}）",
+  "update.checkFailed": "检查更新失败，请检查网络连接后重试",
 
   // 灯箱与视频兜底提示
   "lightbox.shellFallbackNotice": "当前格式由 Windows 编解码扩展生成高清预览，如需查看原文件可点右上角「系统默认程序打开」。",
@@ -1454,6 +1469,21 @@ const EN: Record<MessageKey, string> = {
   "settings.aboutDataDir": "Data folder",
   "settings.aboutLogsDir": "Logs folder",
   "settings.aboutOpenLogs": "Open logs folder",
+  "settings.aboutCheckUpdate": "Check for updates",
+  "settings.aboutCheckingUpdate": "Checking…",
+
+  // Update dialog
+  "update.badge": "Update Available",
+  "update.title": "A new version of Folio is available",
+  "update.publishedAt": "Published {date}",
+  "update.notesFallback": "A new release is available on GitHub Releases. Click below to view details and download the latest build.",
+  "update.ignoreVersion": "Skip this version",
+  "update.later": "Remind me later",
+  "update.viewRelease": "Release page",
+  "update.downloadNow": "Download now",
+  "update.openGithubRelease": "Open GitHub Releases",
+  "update.upToDate": "You're already on the latest version (v{version})",
+  "update.checkFailed": "Failed to check for updates. Please check your network connection.",
 
   // Lightbox
   "lightbox.shellFallbackNotice": "Preview rendered via Windows codec extension. Use Open External in the top bar for the original file.",
