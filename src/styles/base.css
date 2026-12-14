@@ -1,0 +1,197 @@
+/* ==========================================================================
+   Folio · base：全局重置、排版与通用工具类
+   由原 src/styles/app.css 按出现顺序拆分；只改变文件边界，不改变规则顺序。
+   ========================================================================== */
+
+*,
+*:before,
+*:after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: Segoe UI Variable,Segoe UI,Microsoft YaHei UI,system-ui,-apple-system,sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shrink-0 {
+  flex-shrink: 0;
+}
+
+.muted-text {
+  color: var(--text-muted);
+}
+
+.error-text {
+  color: var(--danger);
+}
+
+.mono {
+  font-family: ui-monospace,SFMono-Regular,Consolas,monospace;
+  word-break: break-all;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-app);
+}
+
+/* ==========================================================================
+   全局动效基线与速度倍率（由 settings.animationSpeed 写入 --anim-scale）
+   ========================================================================== */
+
+:root {
+  --anim-scale: 1;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --anim-scale: 0;
+  }
+}
+
+/* 关闭动画时彻底消除装饰性过渡与入场动画，仅保留加载旋转图标 */
+:root[data-anim="off"] *,
+:root[data-anim="off"] *::before,
+:root[data-anim="off"] *::after {
+  transition-duration: 0.001ms !important;
+  transition-delay: 0ms !important;
+}
+
+:root[data-anim="off"] *:not(.spin-icon) {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+:root[data-anim="off"] .pane-bg-layer,
+:root[data-anim="off"] .pane-bg-scrim,
+:root[data-anim="off"] .pane-bg-blur-img,
+:root[data-anim="off"] .pane-bg-blur-grid,
+:root[data-anim="off"] .app-chrome-ambient {
+  animation: none !important;
+  clip-path: none !important;
+}
+
+@keyframes folio-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-7px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes folio-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes folio-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes folio-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 背景氛围双缓冲柔和色彩溶入 / 溶出（零硬边裁切，切换目录时自然平滑过渡颜色） */
+@keyframes folio-ambient-crossfade-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes folio-ambient-crossfade-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 顶部按钮下方展开抽屉：顺着触发位置由上向下柔和滑落 */
+@keyframes folio-drawer-down {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes folio-drop-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 42%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+

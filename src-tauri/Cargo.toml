@@ -1,0 +1,59 @@
+[package]
+name = "folio_explorer"
+version = "0.7.0"
+description = "Dual-pane high-density file and photo manager"
+authors = ["Folio"]
+edition = "2021"
+
+[lib]
+name = "folio_explorer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "fs"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "tiff", "ico"] }
+jpeg-decoder = "0.3"
+fast_image_resize = "5"
+imagesize = "0.13"
+rayon = "1"
+trash = "5"
+dirs = "6"
+urlencoding = "2"
+http = "1"
+drag = "2.1.1"
+notify = "9"
+walkdir = "2"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Media_MediaFoundation",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

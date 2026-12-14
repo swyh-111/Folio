@@ -1,0 +1,816 @@
+/* ==========================================================================
+   Folio · lightbox：原生对话框基础层 / 灯箱与胶片条
+   由原 src/styles/app.css 按出现顺序拆分；只改变文件边界，不改变规则顺序。
+   ========================================================================== */
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: #0000007a;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.app-dialog {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  padding: 0;
+  width: min(440px,92vw);
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dialog-body h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.dialog-desc {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.dialog-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-app);
+  outline: none;
+}
+
+.dialog-input:focus {
+  border-color: var(--accent);
+}
+
+.batch-rename-fields {
+  display: grid;
+  grid-template-columns: 1fr 84px 68px;
+  gap: 8px;
+}
+
+.batch-rename-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.rename-preview-list {
+  max-height: 190px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.rename-preview-row {
+  display: grid;
+  grid-template-columns: 1fr 16px 1fr;
+  gap: 6px;
+  align-items: center;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn-ghost,
+.btn-primary,
+.btn-danger {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+.btn-ghost:hover {
+  background: var(--bg-hover);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.lightbox-dialog {
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: #09090bf5;
+  color: #f8fafc;
+}
+
+.lightbox-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.lightbox-topbar {
+  height: 46px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #00000073;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  flex-shrink: 0;
+  /* 顶栏即无边框窗口拖动条：默认光标 + 禁止选中标题文本 */
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lightbox-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lightbox-title-group,
+.lightbox-title-group * {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.lightbox-actions,
+.lightbox-actions .lb-btn {
+  cursor: pointer;
+}
+
+.lightbox-index {
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ffffff1f;
+}
+
+.lightbox-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lightbox-dim {
+  font-size: 12px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.lightbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lb-btn {
+  height: 30px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.lb-btn:hover {
+  background: #ffffff1f;
+}
+
+.lb-btn.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.lb-btn.danger:hover {
+  background: #ef444440;
+  color: #fca5a5;
+}
+
+.lightbox-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.lb-image {
+  max-width: 94%;
+  max-height: 94%;
+  object-fit: contain;
+  transition: transform .06s ease-out;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lb-video {
+  max-width: 92%;
+  max-height: 92%;
+  outline: none;
+}
+
+.lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 64px;
+  border: none;
+  border-radius: 10px;
+  background: #00000073;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+
+.lb-nav:hover {
+  background: #000000b8;
+}
+
+.lb-nav.prev {
+  left: 16px;
+}
+
+.lb-nav.next {
+  right: 16px;
+}
+
+.lb-info-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 280px;
+  background: #14161aeb;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 10px;
+  padding: 14px;
+  z-index: 4;
+}
+
+.lb-info-panel h3 {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+}
+
+.lb-info-panel dl {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.lb-info-panel dt {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.lb-info-panel dd {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: #f8fafc;
+}
+
+.lightbox-filmstrip {
+  height: 64px;
+  flex-shrink: 0;
+  background: #0000008c;
+  border-top: 1px solid rgba(255,255,255,.08);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  overflow-x: auto;
+}
+
+.lb-film-item {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  padding: 0;
+  background: #ffffff14;
+  overflow: hidden;
+  opacity: .6;
+  transition: opacity .12s ease,border-color .12s ease,transform .12s ease;
+}
+
+.lb-film-item:hover {
+  opacity: .9;
+}
+
+.lb-film-item.active {
+  opacity: 1;
+  border-color: var(--accent);
+  transform: scale(1.06);
+}
+
+.lb-film-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ==========================================================================
+   图片查看器独立背景层（仅图片模式；视频保持纯净黑底 / mpv 透明通道）
+   ========================================================================== */
+
+.lightbox-dialog.lb-image-bg {
+  background: transparent;
+}
+
+.lightbox-dialog.lb-image-bg::backdrop {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.lightbox-dialog.lb-image-bg .lightbox-shell {
+  background: transparent;
+  z-index: 1;
+}
+
+.lb-bg-layer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  /* 整体背景层不透明度：同时作用于暗底、虚化、光晕与暗角，0% 完全透出后方画廊，100% 完全不透明 */
+  background: rgb(6 7 10);
+  opacity: var(--lb-bg-opacity-num, .96);
+  transition: opacity 80ms linear;
+}
+
+.lb-bg-img {
+  position: absolute;
+  top: -64px;
+  right: -64px;
+  bottom: -64px;
+  left: -64px;
+  width: calc(100% + 128px);
+  height: calc(100% + 128px);
+  object-fit: cover;
+  object-position: center;
+  filter: blur(calc(10px + var(--lb-bg-intensity, .55) * 70px))
+    saturate(calc(1.05 + var(--lb-bg-intensity, .55) * .6));
+  transform: scale(1.05);
+  opacity: calc(var(--lb-bg-intensity, .55) * .92);
+  transition: opacity .35s ease;
+}
+
+.lb-bg-tint {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transition: opacity .35s ease;
+}
+
+.lb-mode-glow .lb-bg-tint {
+  background:
+    radial-gradient(ellipse 55% 60% at 22% 25%, rgba(var(--lb-tint-rgb), .55) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 60% at 78% 75%, rgba(var(--lb-tint-rgb), .42) 0%, transparent 70%);
+  opacity: calc(var(--lb-bg-intensity, .55) * .95);
+}
+
+.lb-mode-vignette .lb-bg-tint {
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 38%, rgba(var(--lb-tint-rgb), .5) 0%, transparent 65%),
+    radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(0, 0, 0, .85) 100%);
+  opacity: calc(var(--lb-bg-intensity, .55) * .95);
+}
+
+/* 现代照片 / RAW 通过 Windows Shell 通道生成高清预览时的柔和底部提示 */
+.lb-shell-fallback-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: min(560px, 86vw);
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(248, 250, 252, 0.9);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  animation: folio-fade-up calc(180ms * var(--anim-scale, 1)) var(--ease-spring) both;
+}
+
+/* 灯箱面板与图片入场动效（不触碰视频元素及 mpv 通道，保持 RTX HDR / VSR 硬件直通） */
+.lightbox-dialog[open] .lightbox-stage:not(.is-video) {
+  animation: folio-dialog-in calc(210ms * var(--anim-scale, 1)) var(--ease-spring) both;
+}
+
+.lb-filter-drawer {
+  transform-origin: top right;
+  animation: folio-drawer-down calc(200ms * var(--anim-scale, 1)) var(--ease-spring) both;
+}
+
+/* 点击灯箱空白处或画布时关闭滤镜 / 视频设置抽屉；顶栏仍保持可点击。 */
+.lb-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  background: transparent;
+}
+
+/* 幻灯片控制面板 */
+.lb-slideshow-menu {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  z-index: 33;
+  width: 300px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #1c1e24f0;
+  color: #f1f5f9;
+  box-shadow: 0 16px 40px #0000008c;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: folio-drawer-down calc(180ms * var(--anim-scale, 1)) var(--ease-spring) both;
+}
+
+.lb-slideshow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.lb-slideshow-head .lb-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.lb-slideshow-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.lb-slideshow-chip {
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(248, 250, 252, 0.88);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.lb-slideshow-chip:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lb-slideshow-chip.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: #ffffff;
+}
+
+.lb-slideshow-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 2px;
+  font-size: 12px;
+  color: rgba(248, 250, 252, 0.86);
+  cursor: pointer;
+}
+
+.lb-slideshow-start {
+  width: 100%;
+  height: 30px;
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lb-slideshow-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 34;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+
+.lb-slideshow-progress > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  animation-name: lb-slideshow-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes lb-slideshow-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+/* 左上角无边框轻量信息 HUD（按 Tab 切换，参考 BandiView 简洁信息浮层） */
+.lb-info-hud {
+  position: absolute;
+  top: 52px;
+  left: 16px;
+  z-index: 32;
+  max-width: min(380px, 78vw);
+  padding: 6px 10px 8px;
+  border-radius: 8px;
+  background: rgba(8, 10, 14, 0.38);
+  color: rgba(248, 250, 252, 0.94);
+  font-size: 12.5px;
+  line-height: 1.65;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  -webkit-user-select: text;
+  user-select: text;
+  animation: folio-drawer-down calc(160ms * var(--anim-scale, 1)) var(--ease-spring) both;
+}
+
+.lb-info-hud.is-video {
+  background: rgba(8, 10, 14, 0.56);
+}
+
+/* 左上角缩放百分比提示：滚轮缩放时短暂点亮，非适配状态持续显示 */
+.lb-zoom-hud {
+  position: absolute;
+  top: 52px;
+  left: 16px;
+  z-index: 31;
+  min-width: 46px;
+  padding: 4px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(8, 10, 14, 0.46);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  animation: folio-zoom-hud-in calc(120ms * var(--anim-scale, 1)) ease both;
+}
+
+@keyframes folio-zoom-hud-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lb-info-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lb-hud-icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(248, 250, 252, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.lb-hud-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+}
+
+.lb-info-hud-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lb-info-hud-group.secondary {
+  margin-top: 10px;
+  color: rgba(226, 232, 240, 0.9);
+}
+
+.lb-info-hud-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-image-original {
+  transition: opacity calc(190ms * var(--anim-scale, 1)) ease;
+}
+
+.lb-nav,
+.lightbox-topbar,
+.lightbox-filmstrip {
+  transition-duration: calc(200ms * var(--anim-scale, 1));
+}
+
+/* 灯箱 / 视频播放器右键菜单（提高特异性，避免被后置导入的 modals.css .context-menu 浅色背景覆盖） */
+.context-menu.lb-context-menu,
+.context-submenu.lb-context-menu {
+  z-index: 90;
+  background: rgba(18, 21, 28, 0.94);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f1f5f9;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+/* 视频播放模式绝不使用 backdrop-filter，保证 RTX VSR / RTX HDR 硬件直通 */
+.context-menu.lb-context-menu.is-video,
+.context-submenu.lb-context-menu.is-video {
+  background: rgba(16, 18, 24, 0.96);
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.context-menu.lb-context-menu .context-item,
+.context-submenu.lb-context-menu .context-item {
+  color: #e2e8f0;
+}
+
+.context-menu.lb-context-menu .context-item:hover:not(:disabled),
+.context-submenu.lb-context-menu .context-item:hover:not(:disabled),
+.context-menu.lb-context-menu .context-item:focus-visible,
+.context-submenu.lb-context-menu .context-item:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* 灯箱顶栏用 Tab 切换时不再绘制紫色焦点框，避免打断沉浸浏览。 */
+.lightbox-actions .lb-btn:focus-visible {
+  outline: none;
+}
+
+.context-menu.lb-context-menu .context-item.danger,
+.context-submenu.lb-context-menu .context-item.danger {
+  color: #fca5a5;
+}
+
+.context-menu.lb-context-menu .context-item.danger:hover:not(:disabled),
+.context-submenu.lb-context-menu .context-item.danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+}
+
+.context-menu.lb-context-menu .context-item-hint,
+.context-submenu.lb-context-menu .context-item-hint {
+  color: rgba(148, 163, 184, 0.85);
+}
+
+.context-menu.lb-context-menu .context-divider,
+.context-submenu.lb-context-menu .context-divider {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* 首/尾边界「询问」轻量浮卡 */
+.lb-edge-prompt {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  z-index: 40;
+  width: min(360px, 86vw);
+  padding: 18px 20px 16px;
+  border-radius: 14px;
+  background: rgba(18, 21, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  color: #f8fafc;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  animation: folio-pop-in calc(170ms * var(--anim-scale, 1)) var(--ease-spring) both;
+}
+
+.lb-edge-prompt.is-video {
+  background: rgba(16, 18, 24, 0.96);
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.lb-edge-prompt-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.lb-edge-prompt-desc {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.lb-edge-prompt-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lb-edge-prompt-actions .btn-ghost {
+  color: #e2e8f0;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.lb-edge-prompt-actions .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+
+

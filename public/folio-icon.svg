@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- 主底板：深靛蓝 → 皇家紫 → 湖光青 渐变 -->
+    <linearGradient id="bgGrad" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#1E1B4B" />
+      <stop offset="48%" stop-color="#4338CA" />
+      <stop offset="100%" stop-color="#0EA5E9" />
+    </linearGradient>
+
+    <!-- 左上角柔光高光 -->
+    <radialGradient id="topGlow" cx="24%" cy="18%" r="62%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.52" />
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#1E1B4B" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- 右下角青蓝反光 -->
+    <radialGradient id="bottomGlow" cx="84%" cy="86%" r="52%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- 左倾画片：暖珊瑚霞光渐变 -->
+    <linearGradient id="cardLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="45%" stop-color="#FB7185" />
+      <stop offset="100%" stop-color="#C026D3" />
+    </linearGradient>
+
+    <!-- 右倾画片：冰晶晴空渐变 -->
+    <linearGradient id="cardRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE" />
+      <stop offset="42%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+
+    <!-- 前景磨砂文件夹口袋 -->
+    <linearGradient id="pocketGrad" x1="14%" y1="0%" x2="86%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96" />
+      <stop offset="58%" stop-color="#EEF2FF" stop-opacity="0.90" />
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.86" />
+    </linearGradient>
+
+    <!-- 口袋内折光泽线 -->
+    <linearGradient id="pocketRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0.45" />
+    </linearGradient>
+
+    <!-- 前景 F 徽标渐变 -->
+    <linearGradient id="glyphGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#312E81" />
+      <stop offset="55%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+
+    <!-- 外框玻璃高光描边 -->
+    <linearGradient id="outerRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0.32" />
+    </linearGradient>
+
+    <!-- 柔和立体阴影 -->
+    <filter id="cardShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0F172A" flood-opacity="0.34" />
+    </filter>
+    <filter id="pocketShadow" x="-16%" y="-14%" width="132%" height="136%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0B1120" flood-opacity="0.42" />
+    </filter>
+
+    <clipPath id="squircleClip">
+      <rect x="24" y="24" width="464" height="464" rx="112" ry="112" />
+    </clipPath>
+  </defs>
+
+  <!-- 1. 主圆角方图标底板 -->
+  <g clip-path="url(#squircleClip)">
+    <rect x="24" y="24" width="464" height="464" rx="112" ry="112" fill="url(#bgGrad)" />
+    <rect x="24" y="24" width="464" height="464" rx="112" ry="112" fill="url(#topGlow)" />
+    <rect x="24" y="24" width="464" height="464" rx="112" ry="112" fill="url(#bottomGlow)" />
+
+    <!-- 2. 后排左倾暖色相片卡片 -->
+    <g transform="rotate(-10 210 240)" filter="url(#cardShadow)">
+      <rect x="108" y="96" width="194" height="214" rx="28" fill="url(#cardLeft)" />
+      <rect x="109.5" y="97.5" width="191" height="211" rx="26.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="3" />
+      <!-- 卡片内日出光点 -->
+      <circle cx="162" cy="148" r="22" fill="#FFFFFF" fill-opacity="0.72" />
+      <!-- 远山剪影 -->
+      <path d="M126 238 L178 178 C184 171 195 171 201 178 L234 216 L254 196 C260 190 270 191 275 198 L286 214 L286 250 L126 250 Z" fill="#881337" fill-opacity="0.22" />
+    </g>
+
+    <!-- 3. 后排右倾冷色相片卡片 -->
+    <g transform="rotate(9 310 236)" filter="url(#cardShadow)">
+      <rect x="210" y="92" width="194" height="214" rx="28" fill="url(#cardRight)" />
+      <rect x="211.5" y="93.5" width="191" height="211" rx="26.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.62" stroke-width="3" />
+      <!-- 卡片内极光弧线 -->
+      <circle cx="344" cy="146" r="18" fill="#FFFFFF" fill-opacity="0.82" />
+      <path d="M226 232 C264 176 318 168 388 214 L388 250 L226 250 Z" fill="#1E3A8A" fill-opacity="0.22" />
+    </g>
+
+    <!-- 4. 前景通透磨砂文件夹（Folio 口袋） -->
+    <g filter="url(#pocketShadow)">
+      <path
+        d="M84 206
+           C84 186 100 170 120 170
+           L196 170
+           C210 170 220 176 229 187
+           L242 202
+           C248 209 256 213 266 213
+           L392 213
+           C412 213 428 229 428 249
+           L428 380
+           C428 408 405 430 378 430
+           L134 430
+           C107 430 84 408 84 380
+           Z"
+        fill="url(#pocketGrad)"
+      />
+      <!-- 玻璃高光描边 -->
+      <path
+        d="M85.5 206
+           C85.5 186.8 100.8 171.5 120 171.5
+           L196 171.5
+           C209.5 171.5 219 177.2 227.8 188
+           L240.8 203
+           C247.1 210.4 255.6 214.5 266 214.5
+           L392 214.5
+           C411.2 214.5 426.5 229.8 426.5 249
+           L426.5 380
+           C426.5 407.1 404.1 428.5 378 428.5
+           L134 428.5
+           C107.9 428.5 85.5 407.1 85.5 380
+           Z"
+        fill="none"
+        stroke="url(#pocketRim)"
+        stroke-width="3"
+      />
+
+      <!-- 极简几何 Folio 叠层 F 徽标（小尺寸下也一眼辨识） -->
+      <g transform="translate(184 256)">
+        <!-- 竖杆 -->
+        <rect x="0" y="0" width="32" height="122" rx="14" fill="url(#glyphGrad)" />
+        <!-- 上横画廊条 -->
+        <rect x="44" y="0" width="100" height="32" rx="14" fill="url(#glyphGrad)" />
+        <!-- 中横条 -->
+        <rect x="44" y="46" width="74" height="30" rx="13" fill="url(#glyphGrad)" fill-opacity="0.88" />
+        <!-- 焦平面圆点（呼应相册/取景器） -->
+        <circle cx="132" cy="106" r="16" fill="#0EA5E9" />
+      </g>
+    </g>
+  </g>
+
+  <!-- 5. 最外层柔光内切边 -->
+  <rect x="25.5" y="25.5" width="461" height="461" rx="110.5" ry="110.5" fill="none" stroke="url(#outerRim)" stroke-width="3" />
+</svg>

@@ -1,0 +1,262 @@
+﻿/* Folio · settings-extra：设置页新增版块样式（广告清理、文件夹外观等）。独立文件，避免与 modals.css 大文件并行修改冲突。 */
+
+/* ---------- 文件夹页：小节标题 ---------- */
+.settings-group .setting-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 2px 0;
+}
+
+.settings-group .setting-section-title:not(:first-child)::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.settings-group .setting-section-title:first-child {
+  margin-top: 2px;
+}
+
+/* 分段按钮放在描述下方时左对齐，选项较多时允许换行 */
+.setting-row.setting-row-stacked > .mini-segmented {
+  align-self: flex-start;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+/* ---------- 广告清理页：撑满高度的纵向布局 ---------- */
+.settings-content.settings-content-fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-content.settings-content-fill > .settings-group-fill {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* 说明横幅 */
+.ads-intro-note {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.ads-toggle-card,
+.ads-scan-card {
+  flex-shrink: 0;
+}
+
+/* 已标记文件名卡片：占据剩余高度，内部滚动 */
+.ads-marker-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 200px;
+  overflow: hidden;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.ads-marker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.ads-marker-head .setting-label {
+  white-space: nowrap;
+}
+
+.ads-marker-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-recessed);
+  color: var(--text-muted);
+  transition: border-color .15s ease, background .15s ease;
+}
+
+.ads-marker-filter:focus-within {
+  border-color: var(--accent);
+  background: var(--bg-app);
+}
+
+.ads-marker-filter input {
+  width: 132px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.ads-marker-filter input::placeholder {
+  color: var(--text-muted);
+}
+
+.ads-marker-card.has-items .ad-marker-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+}
+
+/* 空状态：图标 + 文案居中 */
+.ads-marker-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ads-marker-empty svg {
+  opacity: .55;
+}
+
+.ads-marker-empty.ads-marker-empty-compact {
+  flex: 0 0 auto;
+  padding: 14px 12px;
+}
+
+/* ---------- 通用紧凑列表（已标记文件名 / 已索引的根目录） ---------- */
+.settings-list.ad-marker-list {
+  gap: 2px;
+  max-height: none;
+  padding-right: 2px;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.settings-list.ad-marker-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.settings-list.ad-marker-list::-webkit-scrollbar-track,
+.settings-list.ad-marker-list::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.settings-list.ad-marker-list::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.settings-list.ad-marker-list::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  border: none;
+  border-radius: 999px;
+  transition: background .22s ease;
+}
+
+.settings-list.ad-marker-list:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+}
+
+.settings-list.ad-marker-list::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-primary) 32%, transparent);
+}
+
+.settings-list .ad-marker-row {
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 6px;
+  background: transparent;
+  transition: background .12s ease;
+}
+
+.settings-list .ad-marker-row:hover {
+  background: var(--bg-recessed);
+}
+
+.settings-list .ad-marker-name {
+  font-size: 12.5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.settings-list .ad-marker-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  line-height: 1.5;
+}
+
+/* 移除按钮：默认弱化，行悬停时才明显 */
+.ads-marker-remove.btn-ghost {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: .35;
+  transition: opacity .14s ease, color .14s ease, background .14s ease, border-color .14s ease;
+}
+
+.settings-list .ad-marker-row:hover .ads-marker-remove,
+.ads-marker-remove:focus-visible {
+  opacity: 1;
+}
+
+.ads-marker-remove:hover {
+  opacity: 1;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 36%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+/* ---------- 文件夹页：封面清晰度提示与操作栏 ---------- */
+.setting-row.setting-row-stacked > .setting-cover-quality-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-self: stretch;
+  width: 100%;
+}
+
+.setting-cover-quality-bar .setting-hint-inline {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.setting-cover-quality-bar .btn-ghost {
+  flex-shrink: 0;
+}
+
+.setting-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}

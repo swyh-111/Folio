@@ -1,0 +1,22 @@
+/*
+ * Folio 主样式入口。
+ *
+ * 原 7,000+ 行巨石已按「出现顺序」拆分为 5 个域文件，本文件只负责按原顺序 @import：
+ *   1. base     全局重置、排版、通用工具类
+ *   2. chrome   标题栏 / 标签栏 / 顶栏 / 侧栏 / 主页与导航
+ *   3. gallery  右侧画廊 / 文件夹视图 / 批量栏与状态栏
+ *   4. lightbox 原生对话框基础层 / 灯箱与胶片条
+ *   5. modals   右键菜单 / Toast / 队列 / 设置与弹层，以及全局后置覆盖
+ *   6. about    设置 → 关于页（品牌主卡 / 支持作者 / 版本与诊断）
+ *
+ * ⚠️ @import 必须位于所有普通规则之前，且顺序不可调整：
+ * 后续文件依赖前面文件的变量与基础规则，同时保留原有的后置覆盖语义。
+ */
+
+@import "./base.css";
+@import "./chrome.css";
+@import "./gallery.css";
+@import "./lightbox.css";
+@import "./modals.css";
+@import "./about.css";
+@import "./settings-extra.css";

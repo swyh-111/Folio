@@ -1,0 +1,43 @@
+# ---- 依赖 ----
+node_modules/
+
+# ---- 前端构建产物 ----
+dist/
+dist-ssr/
+*.local
+
+# ---- Rust 构建产物（当前已 17 GB+，永不入库） ----
+src-tauri/target/
+
+# ---- Tauri 自动生成物（capabilities schema 等） ----
+src-tauri/gen/schemas/
+
+# ---- 根目录可执行产物（Tauri 打包 / 手工拷贝，体积大，永不入库） ----
+folio_explorer.exe
+*.exe
+*.pdb
+
+# ---- 日志 / 临时残留 ----
+*.log
+tauri_smoke.*
+npm-debug.log*
+*.tmp
+
+# ---- 编辑器 ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 本地环境/密钥 ----
+.env
+.env.local
+.env.*.local
