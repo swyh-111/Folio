@@ -50,6 +50,10 @@ interface HomeViewProps {
   folderCoverCount?: FolderCoverCount;
   /** 文件夹封面缩略图清晰度档位 */
   folderCoverQuality?: FolderCoverQuality;
+  /** 悬停封面卡片时是否轻微放大（与目录文件夹设置同步） */
+  folderHoverZoom?: boolean;
+  /** 是否在封面卡片底部展示体积与条目数（与目录文件夹设置同步） */
+  folderShowSize?: boolean;
   /** 主页空闲时为最近访问的文件夹预热封面；不传则只显示已有的统计 */
   onRequestFolderCovers?: (paths: string[]) => void;
   homeCardScale?: number;
@@ -599,7 +603,7 @@ export function HomeView(props: HomeViewProps) {
                   <button
                     key={`hrec_${p}`}
                     type="button"
-                    className={`home-recent-card ${selectedPath === p ? "selected" : ""} ${previews.length > 0 ? "has-cover" : "no-cover"}`}
+                    className={`home-recent-card ${selectedPath === p ? "selected" : ""} ${previews.length > 0 ? "has-cover" : "no-cover"} ${props.folderHoverZoom === false ? "no-hover-zoom" : ""}`}
                     onClick={(e) => handleCardClick(e, p)}
                     onDoubleClick={(e) => handleCardDoubleClick(e, p)}
                     onKeyDown={(e) => handleCardKeyDown(e, p)}
@@ -672,14 +676,16 @@ export function HomeView(props: HomeViewProps) {
                       <div className="home-recent-name truncate">
                         {getBaseName(p)}
                       </div>
-                      <div className="home-recent-sub truncate">
-                        {stat && !stat.covers_only
-                          ? t("home.itemCount", {
-                              size: formatBytes(stat.size),
-                              count: stat.file_count,
-                            })
-                          : p}
-                      </div>
+                      {props.folderShowSize !== false && (
+                        <div className="home-recent-sub truncate">
+                          {stat && !stat.covers_only
+                            ? t("home.itemCount", {
+                                size: formatBytes(stat.size),
+                                count: stat.file_count,
+                              })
+                            : p}
+                        </div>
+                      )}
                     </div>
                   </button>
                 );

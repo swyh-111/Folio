@@ -111,6 +111,11 @@ const ZH_CN = {
 
   // 设置页导航与新增项
   "settings.title": "设置与偏好",
+  "settings.searchPlaceholder": "搜索设置项…",
+  "settings.searchAria": "搜索设置项",
+  "settings.searchClear": "清除搜索",
+  "settings.searchEmpty": "未找到匹配的设置项，换个关键词试试",
+  "settings.searchCount": "找到 {count} 项设置",
   "settings.tab.appearance": "外观",
   "settings.tab.gallery": "画廊布局",
   "settings.tab.folders": "文件夹",
@@ -161,7 +166,7 @@ const ZH_CN = {
   "settings.aboutAuthorName": "椰酥Milk",
   "settings.aboutAuthorRole": "独立开发者 · 设计 / 前端 / 后端",
   "settings.aboutAuthorBio": "一个人维护设计、前端与后端。白天上班，晚上发版——你用着顺手，就是 Folio 继续更新的理由。",
-  "settings.aboutGithub": "GitHub 主页",
+  "settings.aboutGithub": "GitHub 仓库",
   "settings.aboutSupportEyebrow": "SUPPORT THE MAKER · 支持作者",
   "settings.aboutSupportTitle": "如果 Folio 帮你省下了几个周末，欢迎请作者喝杯咖啡",
   "settings.aboutSupportBody1": "Folio 由独立开发者业余维护，完全免费、没有广告。桌面端在持续迭代，所有照片、视频与索引数据只留在你自己的机器上。",
@@ -1397,6 +1402,11 @@ const EN: Record<MessageKey, string> = {
 
   // Settings
   "settings.title": "Settings & Preferences",
+  "settings.searchPlaceholder": "Search settings…",
+  "settings.searchAria": "Search settings",
+  "settings.searchClear": "Clear search",
+  "settings.searchEmpty": "No matching settings found. Try another keyword.",
+  "settings.searchCount": "{count} matching settings",
   "settings.tab.appearance": "Appearance",
   "settings.tab.gallery": "Gallery Layout",
   "settings.tab.folders": "Folders",
@@ -1447,7 +1457,7 @@ const EN: Record<MessageKey, string> = {
   "settings.aboutAuthorName": "椰酥Milk",
   "settings.aboutAuthorRole": "Independent developer · Design / Frontend / Backend",
   "settings.aboutAuthorBio": "One person maintaining design, frontend, and backend. Day job by day, releases by night — if Folio feels right in your hands, that is why it keeps getting better.",
-  "settings.aboutGithub": "GitHub",
+  "settings.aboutGithub": "GitHub Repository",
   "settings.aboutSupportEyebrow": "SUPPORT THE MAKER",
   "settings.aboutSupportTitle": "If Folio saved you a few weekends, consider buying the author a coffee",
   "settings.aboutSupportBody1": "Folio is maintained by an independent developer in their spare time. It is completely free, has no ads, and keeps improving. Every photo, video, and index entry stays on your own machine.",

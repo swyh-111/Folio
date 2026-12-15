@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Clapperboard,
   Database,
@@ -24,6 +24,10 @@ import {
 import * as api from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { formatBytes } from "../lib/layout";
+import {
+  searchSettingsItems,
+  type SettingsSearchMatch,
+} from "../lib/settingsSearch";
 import {
   loadViewerMouseBindings,
   VIEWER_INPUT_CHANGED_EVENT,
@@ -314,135 +318,271 @@ export function SettingsModal(props: SettingsModalProps) {
     }
   };
 
+  const [settingsQuery, setSettingsQuery] = useState("");
+  const [searchActiveIdx, setSearchActiveIdx] = useState(0);
+  const [pendingHighlightLabel, setPendingHighlightLabel] = useState<string | null>(null);
+  const settingsSearchInputRef = useRef<HTMLInputElement>(null);
+  const settingsContentRef = useRef<HTMLDivElement>(null);
+
+  const searchMatches = useMemo(
+    () => searchSettingsItems(settingsQuery, t),
+    [settingsQuery, t],
+  );
+  const isSearchingSettings = settingsQuery.trim().length > 0;
+
+  useEffect(() => {
+    setSearchActiveIdx(0);
+  }, [settingsQuery]);
+
+  useEffect(() => {
+    if (!props.open) {
+      setSettingsQuery("");
+      setPendingHighlightLabel(null);
+    }
+  }, [props.open]);
+
+  // 选中搜索结果跳转后，把对应设置行滚入视野并轻闪高亮，方便眼睛直接落点
+  useEffect(() => {
+    if (!pendingHighlightLabel || isSearchingSettings) return;
+    const container = settingsContentRef.current;
+    if (!container) return;
+    let clearTimer: number | null = null;
+    const rafId = window.requestAnimationFrame(() => {
+      const needle = pendingHighlightLabel.trim().toLowerCase();
+      const candidates = container.querySelectorAll<HTMLElement>(
+        ".setting-label, .about-diag-title, h3",
+      );
+      let target: HTMLElement | null = null;
+      for (const el of candidates) {
+        const text = (el.textContent ?? "").trim().toLowerCase();
+        if (text && (text === needle || text.includes(needle))) {
+          target =
+            el.closest<HTMLElement>(".setting-row, .setting-block, .about-diag") ?? el;
+          break;
+        }
+      }
+      if (target) {
+        target.scrollIntoView({ block: "center", behavior: "smooth" });
+        target.classList.remove("is-search-hit");
+        void target.offsetWidth;
+        target.classList.add("is-search-hit");
+        clearTimer = window.setTimeout(() => {
+          target?.classList.remove("is-search-hit");
+        }, 1700);
+      }
+      setPendingHighlightLabel(null);
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (clearTimer !== null) window.clearTimeout(clearTimer);
+    };
+  }, [pendingHighlightLabel, tab, isSearchingSettings]);
+
+  const handleSelectSearchMatch = useCallback((match: SettingsSearchMatch) => {
+    setTab(match.entry.tab);
+    setSettingsQuery("");
+    setPendingHighlightLabel(match.label);
+  }, []);
+
+  const handleSelectTab = useCallback((nextTab: SettingsTab) => {
+    setTab(nextTab);
+    setSettingsQuery("");
+  }, []);
+
   return (
     <dialog
       ref={dialogRef}
       className="settings-dialog"
       aria-labelledby="settings-title"
+      onCancel={(e) => {
+        if (settingsQuery.trim()) {
+          e.preventDefault();
+          setSettingsQuery("");
+        }
+      }}
       onClose={props.onClose}
       onPointerDown={(e) => {
         if (e.button === 0 && e.target === e.currentTarget) props.onClose();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") e.stopPropagation();
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          if (settingsQuery.trim()) {
+            e.preventDefault();
+            setSettingsQuery("");
+          }
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+          e.preventDefault();
+          e.stopPropagation();
+          settingsSearchInputRef.current?.focus();
+          settingsSearchInputRef.current?.select();
+        }
       }}
     >
       {props.open && (
         <div className="settings-shell">
           <div className="settings-header">
             <h2 id="settings-title">{t("settings.title")}</h2>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={props.onClose}
-              aria-label={t("common.close")}
-            >
-              <X size={16} />
-            </button>
+            <div className="settings-header-right">
+              <div className="settings-search-box">
+                <Search size={13} className="settings-search-icon" aria-hidden="true" />
+                <input
+                  ref={settingsSearchInputRef}
+                  type="text"
+                  className="settings-search-input"
+                  value={settingsQuery}
+                  onChange={(e) => setSettingsQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (!isSearchingSettings) return;
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setSearchActiveIdx((i) =>
+                        searchMatches.length === 0 ? 0 : (i + 1) % searchMatches.length,
+                      );
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setSearchActiveIdx((i) =>
+                        searchMatches.length === 0
+                          ? 0
+                          : (i - 1 + searchMatches.length) % searchMatches.length,
+                      );
+                    } else if (e.key === "Enter" && searchMatches[searchActiveIdx]) {
+                      e.preventDefault();
+                      handleSelectSearchMatch(searchMatches[searchActiveIdx]);
+                    }
+                  }}
+                  placeholder={t("settings.searchPlaceholder")}
+                  aria-label={t("settings.searchAria")}
+                />
+                {settingsQuery && (
+                  <button
+                    type="button"
+                    className="settings-search-clear"
+                    onClick={() => {
+                      setSettingsQuery("");
+                      settingsSearchInputRef.current?.focus();
+                    }}
+                    aria-label={t("settings.searchClear")}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={props.onClose}
+                aria-label={t("common.close")}
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
 
           <div className="settings-body">
             <nav className="settings-nav" aria-label={t("settings.title")}>
               <button
                 type="button"
-                className={tab === "appearance" ? "active" : ""}
-                onClick={() => setTab("appearance")}
+                className={!isSearchingSettings && tab === "appearance" ? "active" : ""}
+                onClick={() => handleSelectTab("appearance")}
               >
                 <Palette size={15} />
                 <span>{t("settings.tab.appearance")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "gallery" ? "active" : ""}
-                onClick={() => setTab("gallery")}
+                className={!isSearchingSettings && tab === "gallery" ? "active" : ""}
+                onClick={() => handleSelectTab("gallery")}
               >
                 <LayoutGrid size={15} />
                 <span>{t("settings.tab.gallery")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "folders" ? "active" : ""}
-                onClick={() => setTab("folders")}
+                className={!isSearchingSettings && tab === "folders" ? "active" : ""}
+                onClick={() => handleSelectTab("folders")}
               >
                 <Folder size={15} />
                 <span>{t("settings.tab.folders")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "filters" ? "active" : ""}
-                onClick={() => setTab("filters")}
+                className={!isSearchingSettings && tab === "filters" ? "active" : ""}
+                onClick={() => handleSelectTab("filters")}
               >
                 <SlidersHorizontal size={15} />
                 <span>{t("settings.tab.filters")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "types" ? "active" : ""}
-                onClick={() => setTab("types")}
+                className={!isSearchingSettings && tab === "types" ? "active" : ""}
+                onClick={() => handleSelectTab("types")}
               >
                 <FolderCog size={15} />
                 <span>{t("settings.tab.types")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "ads" ? "active" : ""}
-                onClick={() => setTab("ads")}
+                className={!isSearchingSettings && tab === "ads" ? "active" : ""}
+                onClick={() => handleSelectTab("ads")}
               >
                 <Megaphone size={15} />
                 <span>{t("settings.tab.ads")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "index" ? "active" : ""}
-                onClick={() => setTab("index")}
+                className={!isSearchingSettings && tab === "index" ? "active" : ""}
+                onClick={() => handleSelectTab("index")}
               >
                 <Tags size={15} />
                 <span>{t("settings.tab.index")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "drives" ? "active" : ""}
-                onClick={() => setTab("drives")}
+                className={!isSearchingSettings && tab === "drives" ? "active" : ""}
+                onClick={() => handleSelectTab("drives")}
               >
                 <HardDrive size={15} />
                 <span>{t("settings.tab.drives")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "behavior" ? "active" : ""}
-                onClick={() => setTab("behavior")}
+                className={!isSearchingSettings && tab === "behavior" ? "active" : ""}
+                onClick={() => handleSelectTab("behavior")}
               >
                 <MousePointerClick size={15} />
                 <span>{t("settings.tab.behavior")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "keyboard" ? "active" : ""}
-                onClick={() => setTab("keyboard")}
+                className={!isSearchingSettings && tab === "keyboard" ? "active" : ""}
+                onClick={() => handleSelectTab("keyboard")}
               >
                 <Keyboard size={15} />
                 <span>{t("settings.tab.keyboard")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "mouse" ? "active" : ""}
-                onClick={() => setTab("mouse")}
+                className={!isSearchingSettings && tab === "mouse" ? "active" : ""}
+                onClick={() => handleSelectTab("mouse")}
               >
                 <Mouse size={15} />
                 <span>{t("settings.tab.mouse")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "cache" ? "active" : ""}
-                onClick={() => setTab("cache")}
+                className={!isSearchingSettings && tab === "cache" ? "active" : ""}
+                onClick={() => handleSelectTab("cache")}
               >
                 <Database size={15} />
                 <span>{t("settings.tab.cache")}</span>
               </button>
               <button
                 type="button"
-                className={tab === "about" ? "active" : ""}
-                onClick={() => setTab("about")}
+                className={!isSearchingSettings && tab === "about" ? "active" : ""}
+                onClick={() => handleSelectTab("about")}
               >
                 <Info size={15} />
                 <span>{t("settings.tab.about")}</span>
@@ -450,10 +590,46 @@ export function SettingsModal(props: SettingsModalProps) {
             </nav>
 
             <div
+              ref={settingsContentRef}
               className={`settings-content scroller${
-                tab === "ads" ? " settings-content-fill" : ""
+                !isSearchingSettings && tab === "ads" ? " settings-content-fill" : ""
               }`}
             >
+              {isSearchingSettings ? (
+                <div className="settings-search-results">
+                  <div className="settings-search-summary">
+                    {t("settings.searchCount", { count: searchMatches.length })}
+                  </div>
+                  {searchMatches.length === 0 ? (
+                    <div className="settings-search-empty">
+                      {t("settings.searchEmpty")}
+                    </div>
+                  ) : (
+                    <div className="settings-search-list">
+                      {searchMatches.map((match, idx) => (
+                        <button
+                          key={match.entry.id}
+                          type="button"
+                          className={`settings-search-item${
+                            idx === searchActiveIdx ? " is-active" : ""
+                          }`}
+                          onMouseEnter={() => setSearchActiveIdx(idx)}
+                          onClick={() => handleSelectSearchMatch(match)}
+                        >
+                          <div className="settings-search-item-main">
+                            <div className="settings-search-item-label">{match.label}</div>
+                            {match.desc && (
+                              <div className="settings-search-item-desc">{match.desc}</div>
+                            )}
+                          </div>
+                          <span className="settings-search-tab-pill">{match.tabLabel}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
               {tab === "appearance" && (
                 <AppearanceSettingsTab
                   theme={props.theme}
@@ -1843,6 +2019,8 @@ export function SettingsModal(props: SettingsModalProps) {
                   checkingUpdate={props.checkingUpdate}
                   onCheckUpdates={props.onCheckUpdates}
                 />
+              )}
+                </>
               )}
             </div>
           </div>

@@ -7,7 +7,17 @@
 
 ## [未发布]
 
-## [1.0.0] - 2026-12-14
+## [1.0.0] - 2026-12-15
+
+### 设置页搜索、主页封面样式对齐、仓库直达与 GitHub 门面（Wave 64）
+
+- **设置页「搜索设置项」小框**：
+  - 新增 [settingsSearch.ts](src/lib/settingsSearch.ts) 与单测 [settingsSearch.test.ts](src/lib/__tests__/settingsSearch.test.ts)，覆盖全部 13 个设置分页的中英文标题、描述与同义词（如 `封面`、`滚轮`、`rtx hdr`、`缓存`、`更新`、`独立排序` 等）。
+  - [SettingsModal.tsx](src/components/SettingsModal.tsx) 顶栏右侧新增紧凑搜索框，支持 `Ctrl+F` 聚焦、方向键 `↑`/`↓` + `Enter` 选择、`Esc` 先清词再关窗；点击结果自动切换分页、将对应设置行滚入视野并轻闪高亮。
+- **主页「最近访问」封面样式与目录设置完全对齐**：
+  - [storage.ts](src/state/storage.ts) 同步写入 `--folder-cover-aspect-ratio` CSS 变量；[modals.css](src/styles/modals.css) 中的 `.home-recent-grid` / `.home-recent-card` / `.home-recent-collage` 全面接入 `--folder-card-gap`、`--folder-card-radius`、`--folder-cover-aspect-ratio`、`--folder-cover-gap` 与 `no-hover-zoom`；[HomeView.tsx](src/components/HomeView.tsx) 与 [App.tsx](src/App.tsx) 透传 `folderHoverZoom` 与 `folderShowSize`，实现主页与目录封面美学完全统一。
+- **关于页 GitHub 按钮直达仓库 & README 门面升级**：
+  - [AboutPanel.tsx](src/components/AboutPanel.tsx) 的 GitHub 按钮直达 `https://github.com/swyh-111/Folio`；新增 `docs/screenshots/` 5 张实机展示图并全面焕新 [README.md](README.md)（产品主视觉横幅、明暗封面墙与蓝红氛围画廊四宫格、快捷下载与特性总览）。
 
 ### GitHub 自动更新检测与 1.0.0 正式版发布（Wave 63）
 

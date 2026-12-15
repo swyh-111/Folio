@@ -2336,6 +2336,8 @@ export function App() {
             folderStats={store.folderStats}
             folderCoverCount={store.settings.folderCoverCount}
             folderCoverQuality={store.settings.folderCoverQuality}
+            folderHoverZoom={store.settings.folderHoverZoom}
+            folderShowSize={store.settings.folderShowSize}
             onRequestFolderCovers={store.requestFolderCoversInBackground}
             driveTags={store.settings.driveTags}
             homeCardScale={store.settings.homeCardScale}

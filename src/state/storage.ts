@@ -168,15 +168,17 @@ export function applySettingsCssVars(settings: AppSettings): void {
   root.setProperty("--ui-scale", `${clampRange(settings.uiScale, 70, 180, 100) / 100}`);
   root.setProperty("--home-card-scale", `${clampRange(settings.homeCardScale, 60, 220, 100) / 100}`);
   root.setProperty("--folder-row-height", `${clampRange(settings.folderRowHeight, 22, 80, 34)}px`);
+  const coverAspectRatio =
+    FOLDER_COVER_ASPECT_RATIO[
+      settings.folderCoverAspect in FOLDER_COVER_ASPECT_RATIO
+        ? settings.folderCoverAspect
+        : "standard"
+    ];
+  root.setProperty("--folder-cover-aspect-ratio", `${coverAspectRatio}`);
   root.setProperty(
     "--folder-card-collage-h",
     `${Math.round(
-      clampRange(settings.folderCardWidth, 120, 640, 190) *
-        FOLDER_COVER_ASPECT_RATIO[
-          settings.folderCoverAspect in FOLDER_COVER_ASPECT_RATIO
-            ? settings.folderCoverAspect
-            : "standard"
-        ],
+      clampRange(settings.folderCardWidth, 120, 640, 190) * coverAspectRatio,
     )}px`,
   );
   root.setProperty(

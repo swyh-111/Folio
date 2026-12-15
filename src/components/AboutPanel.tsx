@@ -19,7 +19,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useI18n } from "../lib/i18n";
 import type { AppDiagnostics, IndexStats } from "../types/fs";
 
-const GITHUB_URL = "https://github.com/swyh-111";
+const GITHUB_URL = "https://github.com/swyh-111/Folio";
 const REWARD_URL = "https://gitee.com/shiwanyunhai/k7f2q9/raw/master/card.png";
 
 interface AboutPanelProps {
