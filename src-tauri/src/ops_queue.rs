@@ -430,6 +430,11 @@ fn run_job(app: &AppHandle, job: Job, cancels: &Mutex<HashMap<u64, Arc<AtomicBoo
         }
     }
 
+    if job.request.kind == "delete" && !succeeded.is_empty() {
+        let deleted: Vec<String> = succeeded.iter().map(|item| item.source.clone()).collect();
+        crate::fs_ops::cleanup_after_delete(app, &deleted, job.request.permanent);
+    }
+
     if !cancelled && stats.progress.total_bytes > 0 {
         stats.progress.bytes_transferred = stats.progress.total_bytes;
     }

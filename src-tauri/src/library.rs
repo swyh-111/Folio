@@ -222,6 +222,74 @@ fn upsert_tags(
     write_meta(root, &meta)
 }
 
+fn normalize_meta_rel(raw: &str) -> String {
+    raw.trim()
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_lowercase()
+}
+
+/// 从单个索引库的 `.folio/meta.json` 移除指定相对路径（及其子树）对应的标签/评分/备注。
+/// 若 `.folio/meta.json` 不存在或没有命中条目，不会创建或重写文件。
+fn remove_meta_entries(root: &str, deleted_rels: &[String]) -> Result<usize, String> {
+    if deleted_rels.is_empty() || !meta_path(root).exists() {
+        return Ok(0);
+    }
+    let targets: Vec<String> = deleted_rels
+        .iter()
+        .map(|r| normalize_meta_rel(r))
+        .filter(|r| !r.is_empty())
+        .collect();
+    if targets.is_empty() {
+        return Ok(0);
+    }
+    let mut meta = read_meta(root)?;
+    let before = meta.entries.len();
+    meta.entries.retain(|key, _| {
+        let norm_key = normalize_meta_rel(key);
+        !targets.iter().any(|target| {
+            norm_key == *target
+                || (norm_key.starts_with(target)
+                    && norm_key.as_bytes().get(target.len()) == Some(&b'\\'))
+        })
+    });
+    let removed = before.saturating_sub(meta.entries.len());
+    if removed > 0 {
+        meta.version = 1;
+        write_meta(root, &meta)?;
+    }
+    Ok(removed)
+}
+
+/// 永久删除文件 / 文件夹后，同步清理所属索引库 `.folio/meta.json` 中的失效标签条目。
+/// （移到回收站时不调用本函数，以便用户从回收站还原后仍保留原标签。）
+pub fn remove_tags_for_paths(app: &tauri::AppHandle, deleted_paths: &[String]) -> usize {
+    if deleted_paths.is_empty() {
+        return 0;
+    }
+    let roots = load_roots(app);
+    if roots.is_empty() {
+        return 0;
+    }
+    let mut per_root: HashMap<String, Vec<String>> = HashMap::new();
+    for path in deleted_paths {
+        let Some(root) = find_root(path, &roots) else {
+            continue;
+        };
+        let Some(rel) = relative_to_root(path, &root.path) else {
+            continue;
+        };
+        per_root.entry(root.path).or_default().push(rel);
+    }
+    let mut total_removed = 0usize;
+    for (root_path, rels) in per_root {
+        if let Ok(n) = remove_meta_entries(&root_path, &rels) {
+            total_removed += n;
+        }
+    }
+    total_removed
+}
+
 /// 读取单个文件的标签；不在任何索引库内时返回空。
 pub fn read_tags(app: &tauri::AppHandle, path: &str) -> TagInfo {
     let roots = load_roots(app);
@@ -507,6 +575,35 @@ mod tests {
         write_meta(&root, &meta).unwrap();
         assert!(meta_path(&root).with_file_name("meta.json.bak").exists());
         assert!(read_meta(&root).unwrap().entries.contains_key("b.jpg"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn remove_meta_entries_cleans_files_and_subtrees_without_touching_siblings() {
+        let dir = std::env::temp_dir().join(format!("folio_tag_delete_{}", now_ms()));
+        fs::create_dir_all(&dir).unwrap();
+        let root = dir.to_string_lossy().to_string();
+
+        // 尚未创建 meta.json 时直接返回 0 且不创建 .folio 目录
+        assert_eq!(remove_meta_entries(&root, &["a.jpg".to_string()]).unwrap(), 0);
+        assert!(!meta_path(&root).exists());
+
+        upsert_tags(&root, r"Album\a.jpg", vec!["精选".into()], None, Some(5)).unwrap();
+        upsert_tags(&root, r"Album\Sub\b.jpg", vec!["风景".into()], None, None).unwrap();
+        upsert_tags(&root, r"Album2\c.jpg", vec!["保留".into()], None, None).unwrap();
+        upsert_tags(&root, r"solo.jpg", vec!["单张".into()], None, None).unwrap();
+
+        let removed = remove_meta_entries(
+            &root,
+            &["album".to_string(), "SOLO.JPG".to_string()],
+        )
+        .unwrap();
+        assert_eq!(removed, 3);
+
+        let after = read_meta(&root).unwrap();
+        let keys: Vec<&String> = after.entries.keys().collect();
+        assert_eq!(keys, vec!["album2\\c.jpg"]);
 
         let _ = fs::remove_dir_all(&dir);
     }

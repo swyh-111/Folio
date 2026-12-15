@@ -737,11 +737,51 @@ pub(crate) fn move_items_sync_with_progress(
     Ok(result)
 }
 
+/// 删除成功后同步清理附属缓存与元数据（策略 A）：
+/// 1. 缩略图缓存（内存 LRU + 磁盘 `.jpg` + 反向映射）：回收站与永久删除均清理；
+/// 2. 全局搜索索引：增量剔除被删路径及其子树并异步落盘；
+/// 3. 标签元数据（`.folio/meta.json`）：仅永久删除时清理，移到回收站保留以便还原。
+pub(crate) fn cleanup_after_delete(
+    app: &tauri::AppHandle,
+    deleted_paths: &[String],
+    permanent: bool,
+) {
+    use tauri::Manager;
+
+    if deleted_paths.is_empty() {
+        return;
+    }
+    let thumb_dir = crate::app_paths::thumb_cache_dir(app);
+    crate::thumbnails::evict_thumbnails_for_paths(thumb_dir, deleted_paths);
+
+    if let Some(index_state) = app.try_state::<crate::index::IndexState>() {
+        index_state.remove_paths(app, deleted_paths);
+    }
+
+    if permanent {
+        crate::library::remove_tags_for_paths(app, deleted_paths);
+    }
+}
+
 #[tauri::command]
-pub async fn delete_items(paths: Vec<String>, permanent: bool) -> Result<BatchOpResult, String> {
-    tokio::task::spawn_blocking(move || delete_items_sync(paths, permanent))
+pub async fn delete_items(
+    app: tauri::AppHandle,
+    paths: Vec<String>,
+    permanent: bool,
+) -> Result<BatchOpResult, String> {
+    let result = tokio::task::spawn_blocking(move || delete_items_sync(paths, permanent))
         .await
-        .map_err(|e| format!("任务失败: {}", e))?
+        .map_err(|e| format!("任务失败: {}", e))??;
+
+    if !result.succeeded.is_empty() {
+        let deleted: Vec<String> = result
+            .succeeded
+            .iter()
+            .map(|item| item.source.clone())
+            .collect();
+        cleanup_after_delete(&app, &deleted, permanent);
+    }
+    Ok(result)
 }
 
 pub(crate) fn delete_items_sync(
@@ -801,7 +841,7 @@ pub(crate) fn delete_items_sync(
             .iter()
             .map(|item| item.source.clone())
             .collect();
-        invalidate_folder_stats_for(&affected);
+        invalidate_folder_stats_on_delete(&affected);
     }
     Ok(result)
 }

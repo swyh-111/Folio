@@ -11,6 +11,7 @@ mod native_drag;
 mod natural_sort;
 mod ops_queue;
 mod shell_menu;
+mod thumb_manifest;
 mod thumbnails;
 mod updater;
 mod watch;
@@ -149,8 +150,9 @@ pub fn run() {
             let handle = app.handle().clone();
             // 缓存路径必须在任何模块读写缓存之前就位。
             app_paths::init(&handle);
-            // 后台线程懒加载上次会话的文件夹封面 / 体积缓存，不阻塞启动。
+            // 后台线程懒加载上次会话的文件夹封面 / 体积缓存与缩略图反向映射表，不阻塞启动。
             folder_stat_store::init(app_paths::folder_stat_cache_file(&handle));
+            thumb_manifest::init(app_paths::thumb_manifest_file(&handle));
             diagnostics::install_panic_hook(app_paths::logs_dir(&handle));
 
             app.manage(LaunchPathState(Mutex::new(first_existing_path(
@@ -250,6 +252,7 @@ pub fn run() {
         .run(|app_handle, event| {
             if let tauri::RunEvent::Exit = event {
                 folder_stat_store::flush();
+                thumb_manifest::flush();
                 mpv_player::shutdown_mpv(app_handle);
             }
         });

@@ -7,6 +7,19 @@
 
 ## [未发布]
 
+### 删除同步清理缩略图、搜索索引、标签与前端死链（Wave 65）
+
+- **缩略图反向映射与删除同步驱逐（策略 A：回收站与永久删除均清理）**：
+  - 新增 [thumb_manifest.rs](src-tauri/src/thumb_manifest.rs) 维护「原文件路径 → 缩略图缓存文件名」反向索引（`Folio缓存\index\thumb_manifest.json`，启动懒加载 + 4 秒防抖原子写盘 + 退出前 flush，并在 [app_paths.rs](src-tauri/src/app_paths.rs) 接入缓存目录迁移）。
+  - [thumbnails.rs](src-tauri/src/thumbnails.rs) 在生成缩略图与命中旧磁盘缓存时自动补登映射；删除文件或文件夹（严格按目录边界匹配子树）时同步清除 128 MB 内存 LRU、拦截写盘队列中尚未落盘的旧写任务，并在后台线程删除磁盘 `.jpg`；手动清空与超限 LRU 淘汰同步更新映射表。
+- **全局搜索索引增量剔除、永久删除标签清理与文件夹统计子树失效**：
+  - [index.rs](src-tauri/src/index.rs) 新增 `IndexState::remove_paths`，删除后即时从内存搜索索引剔除失效文件/子树并异步重写 `file_index.json`。
+  - [library.rs](src-tauri/src/library.rs) 新增 `remove_tags_for_paths`，仅在永久删除时同步清理 `.folio/meta.json` 中的对应标签/评分/备注（移到回收站仍保留以便还原）。
+  - [fs_ops/mod.rs](src-tauri/src/fs_ops/mod.rs)、[file_ops.rs](src-tauri/src/fs_ops/file_ops.rs) 与 [ops_queue.rs](src-tauri/src/ops_queue.rs) 统一接通删除后清理与文件夹统计祖先+子树失效。
+- **前端死链与缓存同步清理**：
+  - 新增 [deletedPathCleanup.ts](src/lib/deletedPathCleanup.ts) 与单测 [deletedPathCleanup.test.ts](src/lib/__tests__/deletedPathCleanup.test.ts)，并在 [useExplorerStore.ts](src/state/useExplorerStore.ts) 与 [useFolderStats.ts](src/state/useFolderStats.ts) 中接入：删除成功后同步清理最近访问、收藏夹、常用/最近目标、已访问记录、软件内隐藏路径、文件夹独立排序及目录列表 LRU 缓存中的已删路径与子树。
+- **验证**：`npx tsc --noEmit` 0 错误；Vitest 274 / 274（+6）；`npm run i18n:audit` 0 处硬编码；`cargo test` 130 / 130（+9）。
+
 ## [1.0.0] - 2026-12-15
 
 ### 设置页搜索、主页封面样式对齐、仓库直达与 GitHub 门面（Wave 64）

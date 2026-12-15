@@ -19,6 +19,8 @@ const WRITE_TEST_FILE: &str = ".folio_write_test";
 const CACHE_SUBDIRS: [&str; 4] = ["thumbnails", "index", "logs", "mpv-shaders"];
 /// 文件夹统计缓存的磁盘镜像文件名，位于 index 子目录下。
 const FOLDER_STAT_CACHE_FILE: &str = "folder_stats.json";
+/// 缩略图反向映射表文件名，位于 index 子目录下，随缓存迁移一起带走。
+const THUMB_MANIFEST_FILE: &str = "thumb_manifest.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct StoragePathsFile {
@@ -171,6 +173,11 @@ pub fn index_file_path<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
 /// 文件夹统计（封面抽样 / 体积）缓存的磁盘镜像；放在 index 目录下，迁移缓存位置时会一并带走。
 pub fn folder_stat_cache_file<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
     cache_root(app).join("index").join(FOLDER_STAT_CACHE_FILE)
+}
+
+/// 缩略图反向映射表（原文件路径 → 缩略图缓存文件名）；位于 index 目录，便于随缓存整体迁移。
+pub fn thumb_manifest_file<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    cache_root(app).join("index").join(THUMB_MANIFEST_FILE)
 }
 
 pub fn logs_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
@@ -523,6 +530,9 @@ fn apply_set_location(
             crate::thumbnails::clear_memory_cache();
             crate::folder_stat_store::set_path(
                 new_root.join("index").join(FOLDER_STAT_CACHE_FILE),
+            );
+            crate::thumb_manifest::set_path(
+                new_root.join("index").join(THUMB_MANIFEST_FILE),
             );
             if migrate_existing {
                 // 配置已切换，旧缓存不再被使用；同步清理，避免用户立刻切回旧位置时

@@ -20,8 +20,8 @@ pub use file_ops::*;
 // 这里保留导出以便其它模块的既有调用方保持兼容。
 #[allow(unused_imports)]
 pub(crate) use file_ops::{
-    copy_items_sync, copy_items_sync_with_progress, delete_items_sync, move_items_sync,
-    move_items_sync_with_progress, TransferControl,
+    cleanup_after_delete, copy_items_sync, copy_items_sync_with_progress, delete_items_sync,
+    move_items_sync, move_items_sync_with_progress, TransferControl,
 };
 pub(crate) use listing::should_skip_dir_name;
 pub use listing::*;
@@ -186,6 +186,26 @@ impl FolderStatCache {
             .is_some()
     }
 
+    /// 移除指定目录及其全部子目录的缓存（仅用于删除操作，防止被删文件夹内的子目录统计滞留）。
+    pub(crate) fn remove_subtree(&mut self, root_key: &str) -> bool {
+        let prefix = normalize_stat_cache_key(root_key);
+        if prefix.is_empty() {
+            return false;
+        }
+        let before = self.map.len();
+        self.map.retain(|k, _| {
+            if k == &prefix {
+                return false;
+            }
+            if prefix.ends_with('/') {
+                !k.starts_with(&prefix)
+            } else {
+                !(k.starts_with(&prefix) && k.as_bytes().get(prefix.len()) == Some(&b'/'))
+            }
+        });
+        self.map.len() != before
+    }
+
     /// 导出全部条目，按最近使用时间从旧到新排列（落盘用）。
     pub(crate) fn snapshot_lru(&self) -> Vec<(String, i64, FolderStat)> {
         self.order
@@ -254,6 +274,30 @@ fn invalidate_folder_stats_for(paths: &[String]) {
             // 删除 / 移走子目录深处的文件后，外层文件夹的缓存统计也必须重新计算，
             // 否则卡片会继续引用已被删除的封面（显示为破图）。
             let mut cur = Some(normalize_stat_cache_key(raw));
+            while let Some(key) = cur {
+                removed |= cache.remove(&key);
+                let parent = key
+                    .rfind('/')
+                    .filter(|&i| i + 1 < key.len())
+                    .map(|i| normalize_stat_cache_key(&key[..=i]));
+                cur = parent.filter(|p| *p != key);
+            }
+        }
+    }
+    if removed {
+        crate::folder_stat_store::mark_dirty();
+    }
+}
+
+/// 删除文件 / 文件夹时的统计缓存失效：除了逐级向上清理祖先链（刷新外层封面与体积），
+/// 还同步移除被删目录内部的全部子目录统计，避免 `folder_stats.json` 滞留已删目录的孤儿条目。
+fn invalidate_folder_stats_on_delete(paths: &[String]) {
+    let mut removed = false;
+    if let Ok(mut cache) = folder_stat_cache().lock() {
+        for raw in paths {
+            let norm = normalize_stat_cache_key(raw);
+            removed |= cache.remove_subtree(&norm);
+            let mut cur = Some(norm);
             while let Some(key) = cur {
                 removed |= cache.remove(&key);
                 let parent = key
@@ -543,6 +587,28 @@ mod tests {
         assert!(!cache.contains_key(deep));
         assert!(!cache.contains_key(inner));
         assert!(!cache.contains_key(root));
+    }
+
+    #[test]
+    fn invalidate_folder_stats_on_delete_removes_ancestors_and_descendants_only() {
+        let parent = r"C:\temp\del_root";
+        let target = r"C:\temp\del_root\album";
+        let child = r"C:\temp\del_root\album\sub";
+        let sibling = r"C:\temp\del_root\album2";
+        for key in [parent, target, child, sibling] {
+            folder_stat_cache()
+                .lock()
+                .unwrap()
+                .insert(key.to_string(), 0, dummy_stat(key));
+        }
+
+        invalidate_folder_stats_on_delete(&[target.to_string()]);
+        let mut cache = folder_stat_cache().lock().unwrap();
+        assert!(!cache.contains_key(parent));
+        assert!(!cache.contains_key(target));
+        assert!(!cache.contains_key(child));
+        assert!(cache.contains_key(sibling));
+        cache.remove(sibling);
     }
 
     fn dummy_stat(path: &str) -> FolderStat {

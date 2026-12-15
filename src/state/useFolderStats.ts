@@ -23,12 +23,16 @@ function normalizeStatPathKey(raw: string): string {
 export function dropStaleFolderStats(
   prev: Record<string, FolderStat>,
   paths: string[],
+  includeDescendants = false,
 ): Record<string, FolderStat> {
   if (paths.length === 0) return prev;
   // Windows 路径不区分大小写与斜杠方向：统一成小写正斜杠再比对
   const stale = new Set<string>();
+  const deletedRoots: string[] = [];
   for (const raw of paths) {
     let p = normalizeStatPathKey(raw);
+    if (!p) continue;
+    if (includeDescendants) deletedRoots.push(p);
     for (let depth = 0; depth < 64 && p; depth += 1) {
       stale.add(p);
       const idx = p.lastIndexOf("/");
@@ -41,7 +45,15 @@ export function dropStaleFolderStats(
   if (stale.size === 0) return prev;
   let next: Record<string, FolderStat> | null = null;
   for (const key of Object.keys(prev)) {
-    if (!stale.has(normalizeStatPathKey(key))) continue;
+    const normKey = normalizeStatPathKey(key);
+    const isStale =
+      stale.has(normKey) ||
+      (includeDescendants &&
+        deletedRoots.some(
+          (root) =>
+            normKey.startsWith(root) && normKey.charCodeAt(root.length) === 47,
+        ));
+    if (!isStale) continue;
     if (!next) next = { ...prev };
     delete next[key];
   }
@@ -401,9 +413,14 @@ export function useFolderStats({
     );
   }, []);
 
-  const invalidateFolderStats = useCallback((paths: string[]) => {
-    setFolderStats((prev) => dropStaleFolderStats(prev, paths));
-  }, []);
+  const invalidateFolderStats = useCallback(
+    (paths: string[], opts?: { includeDescendants?: boolean }) => {
+      setFolderStats((prev) =>
+        dropStaleFolderStats(prev, paths, Boolean(opts?.includeDescendants)),
+      );
+    },
+    [],
+  );
 
   const autoStatsSkipped = Boolean(
     listing &&

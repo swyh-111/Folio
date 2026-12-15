@@ -68,6 +68,18 @@ describe("dropStaleFolderStats", () => {
     expect(Object.keys(next).sort()).toEqual(["C:\\a\\sibling", "C:\\ab", "E:\\x\\y"]);
     expect(next["C:\\ab"]).toBe(prev["C:\\ab"]);
   });
+
+  it("also drops descendants when includeDescendants is enabled for deletion", () => {
+    const prev = cache([
+      "C:\\a",
+      "C:\\a\\b",
+      "C:\\a\\b\\child",
+      "C:\\a\\b2",
+      "C:\\a\\sibling",
+    ]);
+    const next = dropStaleFolderStats(prev, ["C:\\a\\b"], true);
+    expect(Object.keys(next).sort()).toEqual(["C:\\a\\b2", "C:\\a\\sibling"]);
+  });
 });
 
 describe("mergeFolderStats", () => {

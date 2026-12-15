@@ -3,7 +3,7 @@ use fast_image_resize::{FilterType as FirFilter, PixelType, ResizeAlg, ResizeOpt
 use image::codecs::jpeg::JpegEncoder;
 use image::{ImageDecoder, ImageReader};
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::io::Cursor;
@@ -110,6 +110,16 @@ impl ThumbMemCache {
         self.order.push_back((key.clone(), stamp));
         self.map.insert(key, (bytes, mime, stamp));
         self.maybe_compact_order();
+    }
+
+    fn remove(&mut self, key: &str) -> bool {
+        if let Some((removed, _, _)) = self.map.remove(key) {
+            self.total_bytes = self.total_bytes.saturating_sub(removed.len());
+            self.maybe_compact_order();
+            true
+        } else {
+            false
+        }
     }
 
     fn clear(&mut self) {
@@ -425,8 +435,10 @@ fn write_thumbnail_to_disk(cache_dir: &Path, cached_path: &Path, bytes: &[u8]) {
 struct ThumbWriteJob {
     cache_dir: PathBuf,
     target: PathBuf,
+    key: String,
     bytes: Arc<[u8]>,
     epoch: u64,
+    seq: u64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
@@ -447,6 +459,9 @@ struct ThumbWriteQueue {
     /// 即使 0 个 worker，也持有接收端，保证 `try_send` 返回 Full 而不是 Disconnected。
     _rx: Arc<Mutex<Receiver<ThumbWriteJob>>>,
     epoch: Arc<AtomicU64>,
+    next_seq: Arc<AtomicU64>,
+    /// 记录被删除的缩略图 key 及其失效序号，防止删除前已排队的落盘任务把删掉的 `.jpg` 又写回来。
+    evicted_before: Arc<Mutex<HashMap<String, u64>>>,
     pending: Arc<AtomicU64>,
     completed: Arc<AtomicU64>,
     dropped: Arc<AtomicU64>,
@@ -458,12 +473,15 @@ impl ThumbWriteQueue {
         let (tx, rx) = sync_channel(capacity);
         let rx = Arc::new(Mutex::new(rx));
         let epoch = Arc::new(AtomicU64::new(0));
+        let next_seq = Arc::new(AtomicU64::new(1));
+        let evicted_before = Arc::new(Mutex::new(HashMap::<String, u64>::new()));
         let pending = Arc::new(AtomicU64::new(0));
         let completed = Arc::new(AtomicU64::new(0));
         let dropped = Arc::new(AtomicU64::new(0));
         for index in 0..workers {
             let rx = Arc::clone(&rx);
             let epoch = Arc::clone(&epoch);
+            let evicted_before = Arc::clone(&evicted_before);
             let pending = Arc::clone(&pending);
             let completed = Arc::clone(&completed);
             let dropped = Arc::clone(&dropped);
@@ -475,13 +493,22 @@ impl ThumbWriteQueue {
                         guard.recv()
                     };
                     let Ok(job) = job else { break };
-                    process_thumb_write_job(job, &epoch, &pending, &completed, &dropped);
+                    process_thumb_write_job(
+                        job,
+                        &epoch,
+                        &evicted_before,
+                        &pending,
+                        &completed,
+                        &dropped,
+                    );
                 });
         }
         Self {
             tx,
             _rx: rx,
             epoch,
+            next_seq,
+            evicted_before,
             pending,
             completed,
             dropped,
@@ -490,11 +517,19 @@ impl ThumbWriteQueue {
     }
 
     fn enqueue(&self, cache_dir: &Path, target: &Path, bytes: Arc<[u8]>) {
+        let key = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let seq = self.next_seq.fetch_add(1, Ordering::AcqRel);
         let job = ThumbWriteJob {
             cache_dir: cache_dir.to_path_buf(),
             target: target.to_path_buf(),
+            key,
             bytes,
             epoch: self.epoch.load(Ordering::Acquire),
+            seq,
         };
         // 先加 pending 再入队：worker 可能在 try_send 返回前就完成并减 1。
         self.pending.fetch_add(1, Ordering::AcqRel);
@@ -507,9 +542,30 @@ impl ThumbWriteQueue {
         }
     }
 
+    /// 删除源文件时登记对应缩略图 key 的失效序号，拦截尚未落盘的旧写任务。
+    fn evict_keys(&self, keys: &[String]) {
+        if keys.is_empty() {
+            return;
+        }
+        let cutoff = self.next_seq.fetch_add(1, Ordering::AcqRel);
+        if let Ok(mut guard) = self.evicted_before.lock() {
+            // 写队列容量仅 256，保留上限 2048 足够覆盖所有在途任务且内存有界。
+            if guard.len() + keys.len() > 2048 {
+                let floor = cutoff.saturating_sub(1024);
+                guard.retain(|_, seq| *seq >= floor);
+            }
+            for key in keys {
+                guard.insert(key.clone(), cutoff);
+            }
+        }
+    }
+
     /// 清空 / 迁移缓存目录时调用：已经在队列里的旧目录写入会在 worker 里被丢弃。
     fn invalidate(&self) {
         self.epoch.fetch_add(1, Ordering::AcqRel);
+        if let Ok(mut guard) = self.evicted_before.lock() {
+            guard.clear();
+        }
     }
 
     fn stats(&self) -> ThumbWriteStats {
@@ -525,12 +581,22 @@ impl ThumbWriteQueue {
 fn process_thumb_write_job(
     job: ThumbWriteJob,
     epoch: &AtomicU64,
+    evicted_before: &Mutex<HashMap<String, u64>>,
     pending: &AtomicU64,
     completed: &AtomicU64,
     dropped: &AtomicU64,
 ) {
     pending.fetch_sub(1, Ordering::AcqRel);
     if job.epoch != epoch.load(Ordering::Acquire) {
+        dropped.fetch_add(1, Ordering::Relaxed);
+        return;
+    }
+    let evicted = evicted_before
+        .lock()
+        .ok()
+        .and_then(|guard| guard.get(&job.key).copied())
+        .is_some_and(|cutoff| job.seq <= cutoff);
+    if evicted {
         dropped.fetch_add(1, Ordering::Relaxed);
         return;
     }
@@ -616,6 +682,8 @@ fn try_read_cached_thumbnail(
 
     if let Ok(bytes) = fs::read(&cached_path) {
         refresh_disk_cache_mtime_if_stale(&cached_path);
+        // 顺手补登到反向映射表，让升级前已生成的旧缩略图在浏览命中后也能随删除精准清理。
+        crate::thumb_manifest::record(file_path, &key);
         let bytes: Arc<[u8]> = Arc::from(bytes);
         if let Ok(mut guard) = mem_cache().lock() {
             guard.insert(key.clone(), Arc::clone(&bytes), "image/jpeg");
@@ -1271,6 +1339,7 @@ fn decode_and_cache_thumbnail(
 
     if let Ok(bytes) = fs::read(&cached_path) {
         refresh_disk_cache_mtime_if_stale(&cached_path);
+        crate::thumb_manifest::record(file_path, &key);
         let bytes: Arc<[u8]> = Arc::from(bytes);
         if let Ok(mut guard) = mem_cache().lock() {
             guard.insert(key.clone(), Arc::clone(&bytes), "image/jpeg");
@@ -1287,6 +1356,7 @@ fn decode_and_cache_thumbnail(
         let mut encoder = JpegEncoder::new_with_quality(Cursor::new(&mut out), 85);
         encoder.encode_image(&rgb).map_err(|_| 500u16)?;
         let out: Arc<[u8]> = Arc::from(out);
+        crate::thumb_manifest::record(file_path, &key);
         if let Ok(mut guard) = mem_cache().lock() {
             guard.insert(key, Arc::clone(&out), "image/jpeg");
         }
@@ -1317,6 +1387,7 @@ fn decode_and_cache_thumbnail(
         encoder.encode_image(&rgb).map_err(|_| 500u16)?;
         let out: Arc<[u8]> = Arc::from(out);
 
+        crate::thumb_manifest::record(file_path, &key);
         if let Ok(mut guard) = mem_cache().lock() {
             guard.insert(key, Arc::clone(&out), "image/jpeg");
         }
@@ -1378,6 +1449,7 @@ fn decode_and_cache_thumbnail(
         encoder.encode_image(&rgb).map_err(|_| 500u16)?;
         let out: Arc<[u8]> = Arc::from(out);
 
+        crate::thumb_manifest::record(file_path, &key);
         if let Ok(mut guard) = mem_cache().lock() {
             guard.insert(key.clone(), Arc::clone(&out), "image/jpeg");
         }
@@ -1584,6 +1656,7 @@ pub async fn get_thumbnail_cache_info(app: AppHandle) -> Result<CacheInfo, Strin
 #[tauri::command]
 pub async fn clear_thumbnail_cache(app: AppHandle) -> Result<(), String> {
     clear_memory_cache();
+    crate::thumb_manifest::clear();
     let cache_dir = crate::app_paths::thumb_cache_dir(&app);
 
     tokio::task::spawn_blocking(move || {
@@ -1670,6 +1743,7 @@ fn prune_thumbnail_cache_sync(cache_dir: &Path, max_bytes: u64) -> Result<PruneR
     let mut removed_count = 0usize;
     let mut freed_bytes = 0u64;
     let total_items = items.len();
+    let mut removed_keys: HashSet<String> = HashSet::new();
 
     for (p, len, _) in items {
         if total_bytes <= max_bytes {
@@ -1679,7 +1753,14 @@ fn prune_thumbnail_cache_sync(cache_dir: &Path, max_bytes: u64) -> Result<PruneR
             total_bytes = total_bytes.saturating_sub(len);
             freed_bytes += len;
             removed_count += 1;
+            if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+                removed_keys.insert(name.to_string());
+            }
         }
+    }
+
+    if !removed_keys.is_empty() {
+        crate::thumb_manifest::remove_cache_keys(&removed_keys);
     }
 
     Ok(PruneResult {
@@ -1688,6 +1769,47 @@ fn prune_thumbnail_cache_sync(cache_dir: &Path, max_bytes: u64) -> Result<PruneR
         remaining_count: total_items.saturating_sub(removed_count),
         remaining_bytes: total_bytes,
     })
+}
+
+/// 删除文件 / 文件夹后同步从内存 LRU 与反向映射移除缩略图，并在后台线程清理磁盘 `.jpg`，
+/// 不阻塞删除操作本身。
+pub fn evict_thumbnails_for_paths(cache_dir: PathBuf, deleted_paths: &[String]) -> usize {
+    let keys = evict_thumbnails_in_memory(deleted_paths);
+    let count = keys.len();
+    if count > 0 {
+        std::thread::Builder::new()
+            .name("folio-thumb-evict".into())
+            .spawn(move || {
+                for key in keys {
+                    let _ = fs::remove_file(cache_dir.join(&key));
+                }
+            })
+            .ok();
+    }
+    count
+}
+
+fn evict_thumbnails_in_memory(deleted_paths: &[String]) -> Vec<String> {
+    let keys = crate::thumb_manifest::remove_paths(deleted_paths);
+    if keys.is_empty() {
+        return keys;
+    }
+    thumb_write_queue().evict_keys(&keys);
+    if let Ok(mut guard) = mem_cache().lock() {
+        for key in &keys {
+            guard.remove(key);
+        }
+    }
+    keys
+}
+
+#[cfg(test)]
+pub(crate) fn evict_thumbnails_for_paths_sync(cache_dir: &Path, deleted_paths: &[String]) -> usize {
+    let keys = evict_thumbnails_in_memory(deleted_paths);
+    for key in &keys {
+        let _ = fs::remove_file(cache_dir.join(key));
+    }
+    keys.len()
 }
 
 #[tauri::command]
@@ -2057,19 +2179,22 @@ mod tests {
         let payload: Arc<[u8]> = Arc::from(vec![3u8; 8].into_boxed_slice());
 
         let epoch = AtomicU64::new(0);
+        let evicted_before = Mutex::new(HashMap::new());
         let pending = AtomicU64::new(1);
         let completed = AtomicU64::new(0);
         let dropped = AtomicU64::new(0);
         let job = ThumbWriteJob {
             cache_dir: dir.clone(),
             target: target.clone(),
+            key: "stale.jpg".to_string(),
             bytes: payload,
             epoch: 0,
+            seq: 1,
         };
 
         // 清空 / 迁移缓存后 epoch 前进：旧目录的排队写入必须被丢弃。
         epoch.fetch_add(1, Ordering::SeqCst);
-        process_thumb_write_job(job, &epoch, &pending, &completed, &dropped);
+        process_thumb_write_job(job, &epoch, &evicted_before, &pending, &completed, &dropped);
 
         assert!(!target.exists());
         assert_eq!(completed.load(Ordering::Relaxed), 0);
@@ -2077,5 +2202,119 @@ mod tests {
         assert_eq!(pending.load(Ordering::Relaxed), 0);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn thumb_write_job_is_skipped_when_key_evicted_before_flush() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("folio_write_evict_{}", nanos));
+        fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("deleted_480.jpg");
+        let payload: Arc<[u8]> = Arc::from(vec![5u8; 16].into_boxed_slice());
+
+        let epoch = AtomicU64::new(0);
+        let evicted_before = Mutex::new(HashMap::from([("deleted_480.jpg".to_string(), 10u64)]));
+        let pending = AtomicU64::new(1);
+        let completed = AtomicU64::new(0);
+        let dropped = AtomicU64::new(0);
+        let job = ThumbWriteJob {
+            cache_dir: dir.clone(),
+            target: target.clone(),
+            key: "deleted_480.jpg".to_string(),
+            bytes: payload,
+            epoch: 0,
+            seq: 5,
+        };
+
+        process_thumb_write_job(job, &epoch, &evicted_before, &pending, &completed, &dropped);
+        assert!(!target.exists());
+        assert_eq!(dropped.load(Ordering::Relaxed), 1);
+        assert_eq!(completed.load(Ordering::Relaxed), 0);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn evict_thumbnails_removes_memory_and_disk_entries_for_deleted_file_and_folder() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("folio_thumb_evict_e2e_{}", nanos));
+        let cache_dir = root.join("cache");
+        let album_dir = root.join("album");
+        let keep_dir = root.join("album2");
+        fs::create_dir_all(&cache_dir).unwrap();
+        fs::create_dir_all(&album_dir).unwrap();
+        fs::create_dir_all(&keep_dir).unwrap();
+
+        let img_a = album_dir.join("a.jpg");
+        let img_b = album_dir.join("b.jpg");
+        let img_keep = keep_dir.join("c.jpg");
+        for path in [&img_a, &img_b, &img_keep] {
+            let img = image::RgbImage::from_pixel(64, 64, image::Rgb([120, 140, 160]));
+            img.save_with_format(path, image::ImageFormat::Jpeg)
+                .unwrap();
+        }
+
+        // 生成缩略图并直接落盘模拟缓存命中状态
+        let make_key = |p: &Path, sz: u32| {
+            let meta = fs::metadata(p).unwrap();
+            let mtime = meta
+                .modified()
+                .unwrap()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis();
+            cache_key(&p.to_string_lossy(), meta.len(), mtime, sz, "bicubic", None)
+        };
+        let key_a_480 = make_key(&img_a, 480);
+        let key_a_256 = make_key(&img_a, 256);
+        let key_b_480 = make_key(&img_b, 480);
+        let key_keep = make_key(&img_keep, 480);
+
+        for (src, key) in [
+            (&img_a, &key_a_480),
+            (&img_a, &key_a_256),
+            (&img_b, &key_b_480),
+            (&img_keep, &key_keep),
+        ] {
+            fs::write(cache_dir.join(key), b"fake-jpeg").unwrap();
+            crate::thumb_manifest::record(src, key);
+            mem_cache()
+                .lock()
+                .unwrap()
+                .insert(key.clone(), Arc::from(b"fake-jpeg".as_slice()), "image/jpeg");
+        }
+
+        // 1. 删除单个文件：清除它的全部尺寸缩略图（内存 + 磁盘）
+        let removed_a = evict_thumbnails_for_paths_sync(
+            &cache_dir,
+            &[img_a.to_string_lossy().to_string()],
+        );
+        assert_eq!(removed_a, 2);
+        assert!(!cache_dir.join(&key_a_480).exists());
+        assert!(!cache_dir.join(&key_a_256).exists());
+        assert!(mem_cache().lock().unwrap().get(&key_a_480).is_none());
+        assert!(cache_dir.join(&key_b_480).exists());
+        assert!(cache_dir.join(&key_keep).exists());
+
+        // 2. 删除整个文件夹：清除子树下剩余文件缩略图，但不影响同名长前缀目录 album2
+        let removed_dir = evict_thumbnails_for_paths_sync(
+            &cache_dir,
+            &[album_dir.to_string_lossy().to_string()],
+        );
+        assert_eq!(removed_dir, 1);
+        assert!(!cache_dir.join(&key_b_480).exists());
+        assert!(mem_cache().lock().unwrap().get(&key_b_480).is_none());
+        assert!(cache_dir.join(&key_keep).exists());
+        assert!(mem_cache().lock().unwrap().get(&key_keep).is_some());
+
+        // 清理测试残留
+        evict_thumbnails_for_paths_sync(&cache_dir, &[keep_dir.to_string_lossy().to_string()]);
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use tauri::{AppHandle, Emitter, Manager};
 use walkdir::WalkDir;
 
@@ -75,6 +75,8 @@ pub struct IndexState {
     pub built_at: Arc<AtomicI64>,
     pub scanning: AtomicBool,
     pub truncated: AtomicBool,
+    /// 串行化增量删除落盘，避免连续快速删除时旧快照覆盖新快照。
+    persist_lock: Arc<Mutex<()>>,
 }
 
 impl IndexState {
@@ -86,6 +88,7 @@ impl IndexState {
             built_at: Arc::clone(&built_at),
             scanning: AtomicBool::new(false),
             truncated: AtomicBool::new(false),
+            persist_lock: Arc::new(Mutex::new(())),
         };
 
         // 冷启动立即返回空索引；大 JSON 的读盘/反序列化放到后台线程，
@@ -109,6 +112,97 @@ impl IndexState {
         });
         state
     }
+
+    /// 删除文件 / 文件夹后，增量剔除全局搜索索引中的失效条目（含子树），
+    /// 并异步重写 `file_index.json`，避免已删文件继续出现在搜索结果中。
+    pub fn remove_paths(&self, app: &AppHandle, deleted_paths: &[String]) -> usize {
+        if deleted_paths.is_empty() {
+            return 0;
+        }
+        let current = match self.entries.read() {
+            Ok(guard) => Arc::clone(&guard),
+            Err(_) => return 0,
+        };
+        if current.is_empty() {
+            return 0;
+        }
+        let Some(filtered) = filter_removed_entries(&current, deleted_paths) else {
+            return 0;
+        };
+        let removed = current.len().saturating_sub(filtered.len());
+        let next_arc = Arc::new(filtered);
+        if let Ok(mut guard) = self.entries.write() {
+            // 若在过滤期间索引尚未被重建替换，才写入；否则重新在最新快照上过滤一次。
+            if Arc::ptr_eq(&guard, &current) {
+                *guard = Arc::clone(&next_arc);
+            } else if let Some(re_filtered) = filter_removed_entries(&guard, deleted_paths) {
+                *guard = Arc::new(re_filtered);
+            }
+        }
+
+        if !self.scanning.load(Ordering::SeqCst) && self.built_at.load(Ordering::SeqCst) > 0 {
+            let file = index_file(app);
+            let entries_ref = Arc::clone(&self.entries);
+            let built_at_ref = Arc::clone(&self.built_at);
+            let persist_lock = Arc::clone(&self.persist_lock);
+            std::thread::Builder::new()
+                .name("folio-index-prune".into())
+                .spawn(move || {
+                    let _guard = persist_lock.lock().unwrap_or_else(|e| e.into_inner());
+                    let built_at = built_at_ref.load(Ordering::SeqCst);
+                    if built_at <= 0 {
+                        return;
+                    }
+                    let snapshot = match entries_ref.read() {
+                        Ok(g) => Arc::clone(&g),
+                        Err(_) => return,
+                    };
+                    let payload = IndexFileRef {
+                        version: 1,
+                        built_at,
+                        entries: snapshot.as_slice(),
+                    };
+                    let _ = write_index_file(&file, &payload);
+                })
+                .ok();
+        }
+        removed
+    }
+}
+
+/// 纯函数过滤：没有命中任何条目时返回 None，避免无谓克隆大索引数组。
+fn filter_removed_entries(
+    entries: &[IndexEntry],
+    deleted_paths: &[String],
+) -> Option<Vec<IndexEntry>> {
+    let targets: Vec<String> = deleted_paths
+        .iter()
+        .map(|p| crate::thumb_manifest::normalize_source_path(p))
+        .filter(|p| !p.is_empty())
+        .collect();
+    if targets.is_empty() || entries.is_empty() {
+        return None;
+    }
+    let has_match = entries.iter().any(|entry| {
+        let norm = crate::thumb_manifest::normalize_source_path(&entry.path);
+        targets
+            .iter()
+            .any(|t| crate::thumb_manifest::path_matches_target(&norm, t))
+    });
+    if !has_match {
+        return None;
+    }
+    let filtered = entries
+        .iter()
+        .filter(|entry| {
+            let norm = crate::thumb_manifest::normalize_source_path(&entry.path);
+            !targets
+                .iter()
+                .any(|t| crate::thumb_manifest::path_matches_target(&norm, t))
+        })
+        .cloned()
+        .collect();
+    Some(filtered)
 }
 
 fn index_file(app: &AppHandle) -> PathBuf {
@@ -496,5 +590,39 @@ mod tests {
             "失败后必须清理临时索引文件"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn filter_removed_entries_drops_exact_files_and_subtrees_only() {
+        let mk = |path: &str| IndexEntry {
+            path: path.to_string(),
+            name: Path::new(path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_string(),
+            lower: path.to_lowercase(),
+            kind: "image".to_string(),
+            size: 10,
+            mtime: 1,
+        };
+        let entries = vec![
+            mk(r"X:\Photos\Album\a.jpg"),
+            mk(r"X:\Photos\Album\Sub\b.jpg"),
+            mk(r"X:\Photos\Album2\c.jpg"),
+            mk(r"X:\Photos\single.jpg"),
+        ];
+
+        // 未命中时返回 None（不触发克隆与写盘）
+        assert!(filter_removed_entries(&entries, &[r"Y:\Other".to_string()]).is_none());
+
+        // 删除目录与单文件：精准移除子树与文件，保留同名长前缀 Album2
+        let kept = filter_removed_entries(
+            &entries,
+            &[r"x:/photos/album".to_string(), r"X:\PHOTOS\SINGLE.JPG".to_string()],
+        )
+        .expect("should filter matched entries");
+        let paths: Vec<&str> = kept.iter().map(|e| e.path.as_str()).collect();
+        assert_eq!(paths, vec![r"X:\Photos\Album2\c.jpg"]);
     }
 }

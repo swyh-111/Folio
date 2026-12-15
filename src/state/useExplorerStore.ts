@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../lib/api";
+import {
+  pruneDeletedPathRecord,
+  pruneDeletedPathSet,
+  pruneDeletedPaths,
+  pruneDirCacheMap,
+} from "../lib/deletedPathCleanup";
 import { t as tr } from "../lib/i18n";
 import { getBaseName } from "../lib/layout";
 import {
@@ -1621,6 +1627,34 @@ export function useExplorerStore() {
     [invalidateFolderStats, pushToast, recordRecentDestination, refreshAll, startJob],
   );
 
+  /** 删除成功后同步清理前端关联状态（文件夹统计含子树、目录缓存、最近访问、收藏、隐藏路径、独立排序） */
+  const cleanupDeletedFrontendState = useCallback(
+    (deletedPaths: string[]) => {
+      if (deletedPaths.length === 0) return;
+      invalidateFolderStats(deletedPaths, { includeDescendants: true });
+      pruneDirCacheMap(listingCacheRef.current, deletedPaths);
+      pruneDirCacheMap(leftFoldersCacheRef.current, deletedPaths);
+      setRecentFolders((prev) => pruneDeletedPaths(prev, deletedPaths));
+      setPinnedFolders((prev) => pruneDeletedPaths(prev, deletedPaths));
+      setPinnedDestinations((prev) => pruneDeletedPaths(prev, deletedPaths));
+      setRecentDestinations((prev) => pruneDeletedPaths(prev, deletedPaths));
+      setVisitedFolders((prev) => pruneDeletedPathSet(prev, deletedPaths));
+      setSettings((prev) => {
+        const nextHidden = pruneDeletedPaths(prev.hiddenPaths, deletedPaths);
+        const nextSortPrefs = pruneDeletedPathRecord(prev.folderSortPrefs, deletedPaths);
+        if (nextHidden === prev.hiddenPaths && nextSortPrefs === prev.folderSortPrefs) {
+          return prev;
+        }
+        return {
+          ...prev,
+          hiddenPaths: nextHidden,
+          folderSortPrefs: nextSortPrefs,
+        };
+      });
+    },
+    [invalidateFolderStats],
+  );
+
   const performDelete = useCallback(
     async (
       paths: string[],
@@ -1635,7 +1669,7 @@ export function useExplorerStore() {
         try {
           const res = await api.deleteItems(paths, permanent);
           if (res.succeeded.length > 0) {
-            invalidateFolderStats(res.succeeded.map((r) => r.source));
+            cleanupDeletedFrontendState(res.succeeded.map((r) => r.source));
             const msg = opts.customSuccessToast
               ? opts.customSuccessToast(res.succeeded.length)
               : permanent
@@ -1673,7 +1707,7 @@ export function useExplorerStore() {
         return;
       }
       if (res.succeeded.length > 0) {
-        invalidateFolderStats(res.succeeded.map((r) => r.source));
+        cleanupDeletedFrontendState(res.succeeded.map((r) => r.source));
       }
       if (res.failed.length > 0) {
         pushToast(
@@ -1686,7 +1720,7 @@ export function useExplorerStore() {
       }
       await refreshAll(true);
     },
-    [invalidateFolderStats, pushToast, refreshAll, startJob],
+    [cleanupDeletedFrontendState, pushToast, refreshAll, startJob],
   );
 
   const performUndo = useCallback(async () => {
